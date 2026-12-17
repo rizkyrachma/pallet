@@ -1,0 +1,13 @@
+# File lingkungan lokal jika ada
+.env
+
+# File backup, dump sementara, dan log
+*.bak
+*.dump
+*.log
+
+# File bawaan sistem operasi dan editor
+Thumbs.db
+.DS_Store
+.vscode/
+.idea/
