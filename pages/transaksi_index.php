@@ -103,6 +103,25 @@ if (empty($errors) && $pdo !== null) {
 }
 
 $adaFilter = ($dari !== '' || $sampai !== '' || $customerId !== '' || $tipe !== '');
+
+// Bangun URL ekspor CSV dengan membawa parameter filter yang sedang aktif.
+$filterAktif = [];
+if ($dari !== '') {
+    $filterAktif['dari'] = $dari;
+}
+if ($sampai !== '') {
+    $filterAktif['sampai'] = $sampai;
+}
+if ($customerId !== '') {
+    $filterAktif['customer_id'] = $customerId;
+}
+if ($tipe !== '') {
+    $filterAktif['tipe'] = $tipe;
+}
+$pathEkspor = 'pages/export_transaksi.php';
+if (!empty($filterAktif)) {
+    $pathEkspor .= '?' . http_build_query($filterAktif);
+}
 $warnaKondisi = [
     'baik'   => 'bg-success',
     'rusak'  => 'bg-warning text-dark',
@@ -115,7 +134,7 @@ require __DIR__ . '/../includes/header.php';
 
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h1 class="h4 mb-0">Riwayat Transaksi</h1>
-    <!-- TODO-EKSPOR: tombol ekspor CSV akan ditambahkan pada T-17. -->
+    <a href="<?= e(url($pathEkspor)) ?>" class="btn btn-success">Ekspor CSV</a>
 </div>
 
 <?php if (!empty($errors)): ?>

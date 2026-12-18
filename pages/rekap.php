@@ -25,7 +25,7 @@ require __DIR__ . '/../includes/header.php';
 
 <div class="d-flex justify-content-between align-items-center mb-2">
     <h1 class="h4 mb-0">Rekap Palet per Customer</h1>
-    <!-- TODO-EKSPOR: tombol ekspor CSV akan ditambahkan pada T-17. -->
+    <a href="<?= e(url('pages/export_rekap.php')) ?>" class="btn btn-success">Ekspor CSV</a>
 </div>
 
 <p class="text-muted small mb-3">
