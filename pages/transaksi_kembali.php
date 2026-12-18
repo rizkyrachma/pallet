@@ -5,6 +5,7 @@ require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/helpers.php';
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/csrf.php';
 require_once __DIR__ . '/../includes/pallet.php';
 
 require_login();
@@ -38,7 +39,6 @@ $noSuratJalan = '';
 $catatan = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // TODO-CSRF: tambahkan csrf_verify() pada T-13.
     $customerId = trim((string) ($_POST['customer_id'] ?? ''));
     $tanggal = trim((string) ($_POST['tanggal'] ?? ''));
     $jumlahMentah = trim((string) ($_POST['jumlah'] ?? ''));
@@ -46,129 +46,133 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $noSuratJalan = trim((string) ($_POST['no_surat_jalan'] ?? ''));
     $catatan = trim((string) ($_POST['catatan'] ?? ''));
 
-    // 1. Validasi customer wajib dipilih dan terdaftar di database.
-    $customerIdInt = null;
-    if ($customerId === '') {
-        $errors[] = 'Customer wajib diisi.';
+    if (!csrf_verify()) {
+        $errors[] = 'Sesi form tidak valid. Muat ulang halaman dan coba lagi.';
     } else {
-        $customerIdValid = filter_var($customerId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-        if ($customerIdValid === false) {
-            $errors[] = 'Customer tidak valid.';
+        // 1. Validasi customer wajib dipilih dan terdaftar di database.
+        $customerIdInt = null;
+        if ($customerId === '') {
+            $errors[] = 'Customer wajib diisi.';
+        } else {
+            $customerIdValid = filter_var($customerId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            if ($customerIdValid === false) {
+                $errors[] = 'Customer tidak valid.';
+            } else {
+                try {
+                    $stCekCust = $pdo->prepare('SELECT id FROM customers WHERE id = :id LIMIT 1');
+                    $stCekCust->execute([':id' => $customerIdValid]);
+                    if (!$stCekCust->fetch()) {
+                        $errors[] = 'Customer tidak ditemukan.';
+                    } else {
+                        $customerIdInt = $customerIdValid;
+                    }
+                } catch (PDOException $e) {
+                    $errors[] = 'Gagal memeriksa data customer.';
+                }
+            }
+        }
+
+        // 2. Validasi tanggal valid dan tidak melebihi hari ini (BR-07).
+        if ($tanggal === '') {
+            $errors[] = 'Tanggal wajib diisi.';
+        } else {
+            $dt = DateTimeImmutable::createFromFormat('Y-m-d', $tanggal);
+            if (!$dt || $dt->format('Y-m-d') !== $tanggal) {
+                $errors[] = 'Format tanggal tidak valid.';
+            } elseif ($tanggal > $hariIni) {
+                $errors[] = 'Tanggal tidak boleh melebihi hari ini.';
+            }
+        }
+
+        // 3. Validasi jumlah berupa bilangan bulat lebih dari 0 (BR-02).
+        $jumlahInt = null;
+        if ($jumlahMentah === '') {
+            $errors[] = 'Jumlah wajib diisi.';
+        } else {
+            $jumlahValid = filter_var(
+                $jumlahMentah,
+                FILTER_VALIDATE_INT,
+                ['options' => ['min_range' => 1, 'max_range' => 2147483647]]
+            );
+            if ($jumlahValid === false) {
+                $errors[] = 'Jumlah harus berupa bilangan bulat lebih dari 0.';
+            } else {
+                $jumlahInt = $jumlahValid;
+            }
+        }
+
+        // 4. Validasi kondisi wajib salah satu dari baik, rusak, atau hilang (BR-04).
+        if ($kondisi === '') {
+            $errors[] = 'Kondisi wajib diisi.';
+        } elseif (!in_array($kondisi, $daftarKondisi, true)) {
+            $errors[] = 'Kondisi tidak valid. Pilih baik, rusak, atau hilang.';
+        }
+
+        // 5. Validasi nomor surat jalan wajib diisi dan unik untuk tipe kembali (BR-06).
+        if ($noSuratJalan === '') {
+            $errors[] = 'Nomor surat jalan wajib diisi.';
+        } elseif (mb_strlen($noSuratJalan) > 50) {
+            $errors[] = 'Nomor surat jalan maksimal 50 karakter.';
         } else {
             try {
-                $stCekCust = $pdo->prepare('SELECT id FROM customers WHERE id = :id LIMIT 1');
-                $stCekCust->execute([':id' => $customerIdValid]);
-                if (!$stCekCust->fetch()) {
-                    $errors[] = 'Customer tidak ditemukan.';
-                } else {
-                    $customerIdInt = $customerIdValid;
+                $stCekSj = $pdo->prepare(
+                    "SELECT id FROM pallet_transactions
+                     WHERE tipe = 'kembali' AND no_surat_jalan = :no
+                     LIMIT 1"
+                );
+                $stCekSj->execute([':no' => $noSuratJalan]);
+                if ($stCekSj->fetch()) {
+                    $errors[] = 'Nomor surat jalan sudah digunakan untuk transaksi kembali.';
                 }
             } catch (PDOException $e) {
-                $errors[] = 'Gagal memeriksa data customer.';
+                $errors[] = 'Gagal memeriksa nomor surat jalan.';
             }
         }
-    }
 
-    // 2. Validasi tanggal valid dan tidak melebihi hari ini (BR-07).
-    if ($tanggal === '') {
-        $errors[] = 'Tanggal wajib diisi.';
-    } else {
-        $dt = DateTimeImmutable::createFromFormat('Y-m-d', $tanggal);
-        if (!$dt || $dt->format('Y-m-d') !== $tanggal) {
-            $errors[] = 'Format tanggal tidak valid.';
-        } elseif ($tanggal > $hariIni) {
-            $errors[] = 'Tanggal tidak boleh melebihi hari ini.';
+        // 6. Validasi panjang catatan opsional.
+        if (mb_strlen($catatan) > 255) {
+            $errors[] = 'Catatan maksimal 255 karakter.';
         }
-    }
 
-    // 3. Validasi jumlah berupa bilangan bulat lebih dari 0 (BR-02).
-    $jumlahInt = null;
-    if ($jumlahMentah === '') {
-        $errors[] = 'Jumlah wajib diisi.';
-    } else {
-        $jumlahValid = filter_var(
-            $jumlahMentah,
-            FILTER_VALIDATE_INT,
-            ['options' => ['min_range' => 1, 'max_range' => 2147483647]]
-        );
-        if ($jumlahValid === false) {
-            $errors[] = 'Jumlah harus berupa bilangan bulat lebih dari 0.';
-        } else {
-            $jumlahInt = $jumlahValid;
-        }
-    }
-
-    // 4. Validasi kondisi wajib salah satu dari baik, rusak, atau hilang (BR-04).
-    if ($kondisi === '') {
-        $errors[] = 'Kondisi wajib diisi.';
-    } elseif (!in_array($kondisi, $daftarKondisi, true)) {
-        $errors[] = 'Kondisi tidak valid. Pilih baik, rusak, atau hilang.';
-    }
-
-    // 5. Validasi nomor surat jalan wajib diisi dan unik untuk tipe kembali (BR-06).
-    if ($noSuratJalan === '') {
-        $errors[] = 'Nomor surat jalan wajib diisi.';
-    } elseif (mb_strlen($noSuratJalan) > 50) {
-        $errors[] = 'Nomor surat jalan maksimal 50 karakter.';
-    } else {
-        try {
-            $stCekSj = $pdo->prepare(
-                "SELECT id FROM pallet_transactions
-                 WHERE tipe = 'kembali' AND no_surat_jalan = :no
-                 LIMIT 1"
-            );
-            $stCekSj->execute([':no' => $noSuratJalan]);
-            if ($stCekSj->fetch()) {
-                $errors[] = 'Nomor surat jalan sudah digunakan untuk transaksi kembali.';
+        // 7. Validasi jumlah kembali tidak melebihi saldo saat ini (BR-03).
+        if ($customerIdInt !== null && $jumlahInt !== null) {
+            try {
+                $saldoSaatIni = hitung_saldo($pdo, $customerIdInt);
+                if ($jumlahInt > $saldoSaatIni) {
+                    $errors[] = "Jumlah kembali ({$jumlahInt}) melebihi saldo customer ({$saldoSaatIni}).";
+                }
+            } catch (PDOException $e) {
+                $errors[] = 'Gagal memeriksa saldo customer.';
             }
-        } catch (PDOException $e) {
-            $errors[] = 'Gagal memeriksa nomor surat jalan.';
         }
-    }
 
-    // 6. Validasi panjang catatan opsional.
-    if (mb_strlen($catatan) > 255) {
-        $errors[] = 'Catatan maksimal 255 karakter.';
-    }
+        // Simpan transaksi kembali jika semua validasi lolos.
+        if (empty($errors)) {
+            try {
+                $stSimpan = $pdo->prepare(
+                    "INSERT INTO pallet_transactions
+                        (customer_id, tipe, jumlah, tanggal, no_surat_jalan, kondisi, catatan, created_by)
+                     VALUES
+                        (:customer_id, 'kembali', :jumlah, :tanggal, :no_surat_jalan, :kondisi, :catatan, :created_by)"
+                );
+                $stSimpan->execute([
+                    ':customer_id'    => $customerIdInt,
+                    ':jumlah'         => $jumlahInt,
+                    ':tanggal'        => $tanggal,
+                    ':no_surat_jalan' => $noSuratJalan,
+                    ':kondisi'        => $kondisi,
+                    ':catatan'        => $catatan !== '' ? $catatan : null,
+                    ':created_by'     => (int) $_SESSION['user_id'],
+                ]);
 
-    // 7. Validasi jumlah kembali tidak melebihi saldo saat ini (BR-03).
-    if ($customerIdInt !== null && $jumlahInt !== null) {
-        try {
-            $saldoSaatIni = hitung_saldo($pdo, $customerIdInt);
-            if ($jumlahInt > $saldoSaatIni) {
-                $errors[] = "Jumlah kembali ({$jumlahInt}) melebihi saldo customer ({$saldoSaatIni}).";
-            }
-        } catch (PDOException $e) {
-            $errors[] = 'Gagal memeriksa saldo customer.';
-        }
-    }
-
-    // Simpan transaksi kembali jika semua validasi lolos.
-    if (empty($errors)) {
-        try {
-            $stSimpan = $pdo->prepare(
-                "INSERT INTO pallet_transactions
-                    (customer_id, tipe, jumlah, tanggal, no_surat_jalan, kondisi, catatan, created_by)
-                 VALUES
-                    (:customer_id, 'kembali', :jumlah, :tanggal, :no_surat_jalan, :kondisi, :catatan, :created_by)"
-            );
-            $stSimpan->execute([
-                ':customer_id'    => $customerIdInt,
-                ':jumlah'         => $jumlahInt,
-                ':tanggal'        => $tanggal,
-                ':no_surat_jalan' => $noSuratJalan,
-                ':kondisi'        => $kondisi,
-                ':catatan'        => $catatan !== '' ? $catatan : null,
-                ':created_by'     => (int) $_SESSION['user_id'],
-            ]);
-
-            flash_set('success', 'Palet kembali berhasil dicatat.');
-            redirect('pages/transaksi_index.php');
-        } catch (PDOException $e) {
-            if ($e->getCode() === '23000') {
-                $errors[] = 'Nomor surat jalan sudah digunakan untuk transaksi kembali.';
-            } else {
-                $errors[] = 'Gagal menyimpan transaksi palet kembali. Silakan coba lagi.';
+                flash_set('success', 'Palet kembali berhasil dicatat.');
+                redirect('pages/transaksi_index.php');
+            } catch (PDOException $e) {
+                if ($e->getCode() === '23000') {
+                    $errors[] = 'Nomor surat jalan sudah digunakan untuk transaksi kembali.';
+                } else {
+                    $errors[] = 'Gagal menyimpan transaksi palet kembali. Silakan coba lagi.';
+                }
             }
         }
     }
@@ -202,7 +206,7 @@ require __DIR__ . '/../includes/header.php';
 <div class="card">
     <div class="card-body">
         <form method="post" action="<?= e(url('pages/transaksi_kembali.php')) ?>">
-            <!-- TODO-CSRF: sisipkan csrf_field() pada T-13 -->
+            <?= csrf_field() ?>
 
             <div class="mb-3">
                 <label for="customer_id" class="form-label">Customer <span class="text-danger">*</span></label>

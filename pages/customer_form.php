@@ -5,6 +5,7 @@ require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/helpers.php';
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/csrf.php';
 
 require_login();
 
@@ -53,87 +54,90 @@ if ($modeUbah && $_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 // Proses simpan saat form dikirim lewat POST.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // TODO-CSRF: tambahkan csrf_verify() pada T-13.
     $nama = trim((string) ($_POST['nama'] ?? ''));
     $alamat = trim((string) ($_POST['alamat'] ?? ''));
     $kontak = trim((string) ($_POST['kontak'] ?? ''));
     $catatan = trim((string) ($_POST['catatan'] ?? ''));
 
-    // Validasi input sesuai SPEC bagian 6.3 dan 8.
-    if ($nama === '') {
-        $errors[] = 'Nama wajib diisi.';
-    } elseif (mb_strlen($nama) > 100) {
-        $errors[] = 'Nama maksimal 100 karakter.';
-    }
-
-    if (mb_strlen($alamat) > 255) {
-        $errors[] = 'Alamat maksimal 255 karakter.';
-    }
-
-    if (mb_strlen($kontak) > 100) {
-        $errors[] = 'Kontak maksimal 100 karakter.';
-    }
-
-    // Pastikan nama belum dipakai customer lain (unik).
-    if (empty($errors)) {
-        try {
-            if ($modeUbah) {
-                $stCek = $pdo->prepare('SELECT id FROM customers WHERE nama = :nama AND id <> :id LIMIT 1');
-                $stCek->execute([':nama' => $nama, ':id' => $id]);
-            } else {
-                $stCek = $pdo->prepare('SELECT id FROM customers WHERE nama = :nama LIMIT 1');
-                $stCek->execute([':nama' => $nama]);
-            }
-
-            if ($stCek->fetch()) {
-                $errors[] = 'Nama customer sudah digunakan.';
-            }
-        } catch (PDOException $e) {
-            $errors[] = 'Gagal memeriksa data customer. Silakan coba lagi.';
+    if (!csrf_verify()) {
+        $errors[] = 'Sesi form tidak valid. Muat ulang halaman dan coba lagi.';
+    } else {
+        // Validasi input sesuai SPEC bagian 6.3 dan 8.
+        if ($nama === '') {
+            $errors[] = 'Nama wajib diisi.';
+        } elseif (mb_strlen($nama) > 100) {
+            $errors[] = 'Nama maksimal 100 karakter.';
         }
-    }
 
-    // Simpan ke database jika semua validasi lolos.
-    if (empty($errors)) {
-        $alamatSimpan = $alamat !== '' ? $alamat : null;
-        $kontakSimpan = $kontak !== '' ? $kontak : null;
-        $catatanSimpan = $catatan !== '' ? $catatan : null;
+        if (mb_strlen($alamat) > 255) {
+            $errors[] = 'Alamat maksimal 255 karakter.';
+        }
 
-        try {
-            if ($modeUbah) {
-                $st = $pdo->prepare(
-                    'UPDATE customers
-                     SET nama = :nama, alamat = :alamat, kontak = :kontak, catatan = :catatan
-                     WHERE id = :id'
-                );
-                $st->execute([
-                    ':nama'    => $nama,
-                    ':alamat'  => $alamatSimpan,
-                    ':kontak'  => $kontakSimpan,
-                    ':catatan' => $catatanSimpan,
-                    ':id'      => $id,
-                ]);
-                flash_set('success', 'Customer berhasil diperbarui.');
-            } else {
-                $st = $pdo->prepare(
-                    'INSERT INTO customers (nama, alamat, kontak, catatan)
-                     VALUES (:nama, :alamat, :kontak, :catatan)'
-                );
-                $st->execute([
-                    ':nama'    => $nama,
-                    ':alamat'  => $alamatSimpan,
-                    ':kontak'  => $kontakSimpan,
-                    ':catatan' => $catatanSimpan,
-                ]);
-                flash_set('success', 'Customer berhasil ditambahkan.');
+        if (mb_strlen($kontak) > 100) {
+            $errors[] = 'Kontak maksimal 100 karakter.';
+        }
+
+        // Pastikan nama belum dipakai customer lain (unik).
+        if (empty($errors)) {
+            try {
+                if ($modeUbah) {
+                    $stCek = $pdo->prepare('SELECT id FROM customers WHERE nama = :nama AND id <> :id LIMIT 1');
+                    $stCek->execute([':nama' => $nama, ':id' => $id]);
+                } else {
+                    $stCek = $pdo->prepare('SELECT id FROM customers WHERE nama = :nama LIMIT 1');
+                    $stCek->execute([':nama' => $nama]);
+                }
+
+                if ($stCek->fetch()) {
+                    $errors[] = 'Nama customer sudah digunakan.';
+                }
+            } catch (PDOException $e) {
+                $errors[] = 'Gagal memeriksa data customer. Silakan coba lagi.';
             }
+        }
 
-            redirect('pages/customer_index.php');
-        } catch (PDOException $e) {
-            if ($e->getCode() === '23000') {
-                $errors[] = 'Nama customer sudah digunakan.';
-            } else {
-                $errors[] = 'Gagal menyimpan data customer. Silakan coba lagi.';
+        // Simpan ke database jika semua validasi lolos.
+        if (empty($errors)) {
+            $alamatSimpan = $alamat !== '' ? $alamat : null;
+            $kontakSimpan = $kontak !== '' ? $kontak : null;
+            $catatanSimpan = $catatan !== '' ? $catatan : null;
+
+            try {
+                if ($modeUbah) {
+                    $st = $pdo->prepare(
+                        'UPDATE customers
+                         SET nama = :nama, alamat = :alamat, kontak = :kontak, catatan = :catatan
+                         WHERE id = :id'
+                    );
+                    $st->execute([
+                        ':nama'    => $nama,
+                        ':alamat'  => $alamatSimpan,
+                        ':kontak'  => $kontakSimpan,
+                        ':catatan' => $catatanSimpan,
+                        ':id'      => $id,
+                    ]);
+                    flash_set('success', 'Customer berhasil diperbarui.');
+                } else {
+                    $st = $pdo->prepare(
+                        'INSERT INTO customers (nama, alamat, kontak, catatan)
+                         VALUES (:nama, :alamat, :kontak, :catatan)'
+                    );
+                    $st->execute([
+                        ':nama'    => $nama,
+                        ':alamat'  => $alamatSimpan,
+                        ':kontak'  => $kontakSimpan,
+                        ':catatan' => $catatanSimpan,
+                    ]);
+                    flash_set('success', 'Customer berhasil ditambahkan.');
+                }
+
+                redirect('pages/customer_index.php');
+            } catch (PDOException $e) {
+                if ($e->getCode() === '23000') {
+                    $errors[] = 'Nama customer sudah digunakan.';
+                } else {
+                    $errors[] = 'Gagal menyimpan data customer. Silakan coba lagi.';
+                }
             }
         }
     }
@@ -161,7 +165,7 @@ require __DIR__ . '/../includes/header.php';
 <div class="card">
     <div class="card-body">
         <form method="post" action="<?= e(url('pages/customer_form.php')) ?>">
-            <!-- TODO-CSRF: sisipkan csrf_field() pada T-13 -->
+            <?= csrf_field() ?>
             <?php if ($modeUbah): ?>
                 <input type="hidden" name="id" value="<?= e($id) ?>">
             <?php endif; ?>

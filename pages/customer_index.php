@@ -5,6 +5,7 @@ require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/helpers.php';
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/csrf.php';
 
 require_login();
 
@@ -56,7 +57,7 @@ require __DIR__ . '/../includes/header.php';
                             <td class="text-end">
                                 <a href="<?= e(url('pages/customer_form.php?id=' . (int) $c['id'])) ?>" class="btn btn-sm btn-outline-secondary">Ubah</a>
                                 <form method="post" action="<?= e(url('pages/customer_delete.php')) ?>" class="d-inline" onsubmit="return confirm('Yakin ingin menghapus customer ini?');">
-                                    <!-- TODO-CSRF: sisipkan csrf_field() pada T-13 -->
+                                    <?= csrf_field() ?>
                                     <input type="hidden" name="id" value="<?= e((int) $c['id']) ?>">
                                     <button type="submit" class="btn btn-sm btn-outline-danger">Hapus</button>
                                 </form>

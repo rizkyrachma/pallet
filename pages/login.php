@@ -5,6 +5,7 @@ require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/helpers.php';
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/csrf.php';
 
 mulai_session();
 
@@ -17,11 +18,12 @@ $username = '';
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // TODO-CSRF: tambahkan csrf_verify() pada T-13.
     $username = trim((string) ($_POST['username'] ?? ''));
     $password = (string) ($_POST['password'] ?? '');
 
-    if ($username === '') {
+    if (!csrf_verify()) {
+        $error = 'Sesi form tidak valid. Muat ulang halaman dan coba lagi.';
+    } elseif ($username === '') {
         $error = 'Username wajib diisi.';
     } elseif ($password === '') {
         $error = 'Password wajib diisi.';
@@ -54,7 +56,7 @@ require __DIR__ . '/../includes/header.php';
                 <?php endif; ?>
 
                 <form method="post" action="<?= e(url('pages/login.php')) ?>">
-                    <!-- TODO-CSRF: sisipkan csrf_field() pada T-13 -->
+                    <?= csrf_field() ?>
                     <div class="mb-3">
                         <label for="username" class="form-label">Username</label>
                         <input
