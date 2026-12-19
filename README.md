@@ -1,211 +1,163 @@
 # Aplikasi Pencatatan Palet Keluar dan Kembali
 
-Aplikasi web untuk mencatat pergerakan palet kayu yang keluar ke customer dan kembali dari customer, menghitung saldo palet per customer secara otomatis dari riwayat transaksi, memantau umur palet di luar menggunakan metode FIFO, serta mengekspor laporan ke CSV.
+Aplikasi web sederhana untuk mencatat pergerakan palet kayu yang keluar ke customer dan kembali dari customer. Saldo palet tiap customer dihitung otomatis dari riwayat transaksi tanpa kolom saldo manual. Aplikasi juga menghitung umur palet tertua yang masih di luar dengan metode FIFO dan menyediakan ekspor laporan ke CSV.
 
-## Fitur Utama
+## Latar Belakang dan Tujuan
 
-- **Autentikasi Admin**: login dan logout berbasis session PHP dengan hashing password (`password_hash` / `password_verify`).
-- **Manajemen Customer**: tambah, lihat, ubah, dan hapus customer. Customer yang sudah memiliki transaksi tidak dapat dihapus untuk menjaga integritas data.
-- **Catat Palet Keluar**: validasi jumlah bilangan bulat lebih dari 0, tanggal tidak melebihi hari ini, dan nomor surat jalan unik untuk tipe keluar.
-- **Catat Palet Kembali**: menampilkan saldo customer saat ini, mewajibkan pilihan kondisi (`baik`, `rusak`, atau `hilang`), dan menolak transaksi jika jumlah kembali melebihi saldo.
-- **Riwayat Transaksi & Filter Dinamis**: filter opsional berdasarkan rentang tanggal (`dari`, `sampai`), customer, dan tipe transaksi (`keluar` / `kembali`).
-- **Rekap Saldo & Umur Palet (FIFO)**: menampilkan total keluar, total kembali, saldo, umur batch keluar tertua yang belum tertutup, serta status (`Lunas`, `Normal`, atau `Perlu tindak lanjut` jika umur lebih dari 30 hari).
-- **Dashboard Ringkas**: total palet di luar, jumlah customer perlu tindak lanjut, jumlah customer terdaftar, 5 customer dengan saldo terbesar, dan 5 transaksi terbaru.
-- **Ekspor CSV**: unduh laporan rekap maupun riwayat transaksi (mengikuti filter yang aktif) dengan BOM UTF-8 dan pemisah titik koma (`;`).
-- **Keamanan Dasar**: seluruh query memakai PDO *prepared statement*, seluruh output HTML diamankan melalui `htmlspecialchars`, dan seluruh form `POST` dilindungi token CSRF (`hash_equals`).
+Studi kasus ini adalah skenario berdasarkan brief tugas seleksi kerja dan bukan data internal perusahaan.
 
----
+Pada usaha penyewaan palet kayu, palet terus berpindah antara gudang dan customer. Jika pencatatan dilakukan manual di buku atau spreadsheet terpisah, saldo customer sulit dipastikan dan jumlah pengembalian bisa keliru melebihi pengiriman. Palet yang terlalu lama di luar serta palet yang rusak atau hilang juga sulit dipantau per transaksi.
 
-## Studi Kasus Singkat
+Tujuan aplikasi ini adalah:
 
-> Catatan: studi kasus ini merupakan skenario rekaan berdasarkan model bisnis penyewaan palet, bukan data internal perusahaan tertentu.
+- Menghitung saldo palet per customer secara otomatis dari riwayat transaksi.
+- Menolak pencatatan pengembalian yang melebihi saldo customer saat ini.
+- Menyimpan riwayat transaksi yang memuat nomor surat jalan, tanggal, kondisi, dan pencatat.
+- Memantau customer dengan umur palet di luar yang melewati batas hari.
+- Menyediakan tampilan yang bisa dipakai di laptop dan ponsel serta mudah dijalankan ulang di Laragon atau XAMPP.
 
-Perusahaan penyewaan palet kayu melayani beberapa customer industri barang konsumen. Karena palet adalah aset yang terus berputar, perusahaan perlu mengetahui jumlah palet yang masih berada di tiap customer setiap saat.
+## Fitur
 
-Pencatatan manual dengan buku atau spreadsheet terpisah sering menimbulkan masalah: saldo sulit dipastikan karena tersebar di banyak surat jalan, jumlah palet kembali bisa keliru melebihi jumlah yang pernah dikirim, palet yang terlalu lama berada di customer tidak terpantau, serta palet rusak atau hilang sulit ditelusuri per transaksi. Aplikasi ini menyelesaikan masalah tersebut dengan menjadikan riwayat transaksi sebagai satu-satunya sumber kebenaran (*append-only*) untuk menghitung saldo dan umur palet secara otomatis.
+- **Autentikasi admin**: login dan logout memakai session PHP.
+- **Manajemen customer**: tambah, lihat, ubah, dan hapus customer dengan nama unik. Customer yang sudah memiliki transaksi tidak bisa dihapus.
+- **Detail customer**: ringkasan saldo, total keluar, total kembali, umur palet terlama, dan dua tabel log terpisah untuk palet keluar dan palet kembali beserta total masing-masing.
+- **Catat palet keluar**: validasi customer terdaftar, jumlah bilangan bulat lebih dari 0, tanggal tidak melebihi hari ini, dan pembuatan nomor surat jalan otomatis (`KLR-YYYYMMDD-NNN`).
+- **Catat palet kembali**: menampilkan saldo customer saat ini, mewajibkan pilihan kondisi (`baik`, `rusak`, atau `hilang`), menolak jumlah yang melebihi saldo, dan membuat nomor surat jalan otomatis (`KBL-YYYYMMDD-NNN`).
+- **Modal konfirmasi**: dialog konfirmasi Bootstrap sebelum menyimpan, mengubah, atau menghapus data customer dan transaksi.
+- **Riwayat transaksi**: daftar seluruh transaksi dengan filter opsional menurut rentang tanggal, customer, dan tipe transaksi.
+- **Rekap palet**: tabel total keluar, total kembali, saldo, umur palet tertua (FIFO), dan status (`Lunas`, `Normal`, atau `Perlu tindak lanjut` jika lebih dari 30 hari).
+- **Dashboard**: kartu total palet di luar, jumlah customer perlu tindak lanjut, jumlah customer terdaftar, tabel 5 customer saldo terbesar, dan tabel 5 transaksi terbaru.
+- **Ekspor CSV**: unduh laporan rekap dan riwayat transaksi (mengikuti filter aktif) dengan BOM UTF-8 dan pemisah titik koma agar rapi dibuka di Excel regional Indonesia.
 
----
+## Teknologi yang Dipakai
 
-## Stack Teknologi
+- **Backend**: PHP 8 native tanpa framework dan tanpa Composer.
+- **Database**: MySQL melalui PDO dengan `prepared statement`.
+- **Autentikasi**: session PHP bawaan.
+- **Tampilan**: template SB Admin 2 berbasis Bootstrap 4.6 dengan aset lokal di folder `assets/` (CSS SB Admin 2, `custom.css`, jQuery, Bootstrap bundle, jQuery Easing, dan Font Awesome 5).
+- **Lingkungan lokal**: Laragon (dapat juga dijalankan di XAMPP).
 
-- **Backend**: PHP 8.x native (tanpa framework, tanpa Composer, tanpa package tambahan)
-- **Database**: MySQL atau MariaDB melalui PDO (`PDO::ATTR_EMULATE_PREPARES => false`)
-- **Frontend**: HTML + Bootstrap 5 via CDN (tanpa library JavaScript tambahan)
-- **Autentikasi**: Session PHP bawaan
-- **Lingkungan Lokal**: Laragon atau XAMPP
+## Cara Instalasi dan Menjalankan
 
----
+### Versi yang Dipakai
 
-## Cara Instalasi
+Aplikasi ini dijalankan dan diuji pada lingkungan berikut:
 
-### Prasyarat
-- PHP 8.x dengan ekstensi `pdo_mysql` aktif
-- MySQL atau MariaDB
-- Koneksi internet untuk memuat Bootstrap 5 melalui CDN
+- **PHP**: `8.3.37` (dengan ekstensi `pdo_mysql` aktif)
+- **Database**: MySQL `8.4.3`
 
-### Opsi A: Instalasi di Laragon
+### Opsi 1: Laragon
 
-1. **Salin proyek ke folder web Laragon**
-   Letakkan folder proyek di direktori `www` dengan nama `pallet`:
-   ```text
-   C:\laragon\www\pallet
-   ```
-   Jika mengambil dari Git:
-   ```bash
-   cd C:\laragon\www
-   git clone <url-repository> pallet
-   ```
+1. Letakkan folder proyek bernama `pallet` ke dalam folder `www` Laragon (`C:\laragon\www\pallet`).
+2. Jalankan Laragon lalu klik **Start All** sampai Apache dan MySQL aktif.
+3. Buat database `pallet` di MySQL atau langsung jalankan file [sql/skema.sql](sql/skema.sql) karena di dalamnya sudah ada perintah pembuatan database `pallet`.
+4. Import [sql/skema.sql](sql/skema.sql) terlebih dahulu lalu import [sql/seeder.sql](sql/seeder.sql) lewat HeidiSQL atau terminal MySQL.
+5. Periksa [config/database.php](config/database.php). Pengaturan bawaan memakai host `127.0.0.1`, database `pallet`, user `root`, dan password kosong. Sesuaikan jika pengaturan MySQL lokal berbeda.
+6. Periksa konstanta `BASE_URL` di [config/app.php](config/app.php). Nilai bawaan adalah `'/pallet'`. Ubah jika nama folder di `www` berbeda.
+7. Buka browser dan akses `http://localhost/pallet/`.
 
-2. **Jalankan layanan Laragon**
-   Buka Laragon lalu klik **Start All** hingga **Apache** dan **MySQL** berstatus aktif.
+### Opsi 2: XAMPP
 
-3. **Import skema database dan data contoh**
-   - Klik tombol **Database** di Laragon (membuka HeidiSQL), lalu hubungkan ke MySQL lokal (default Laragon: host `127.0.0.1`, user `root`, password kosong).
-   - Buka menu **File -> Run SQL file...**, pilih `sql/skema.sql` untuk membuat database `pallet` beserta tiga tabelnya.
-   - Ulangi **File -> Run SQL file...**, pilih `sql/seeder.sql` untuk mengisi akun admin demo, 5 customer fiktif, dan 20 transaksi contoh.
+1. Letakkan folder proyek bernama `pallet` ke dalam folder `htdocs` XAMPP (`C:\xampp\htdocs\pallet`).
+2. Jalankan Apache dan MySQL melalui XAMPP Control Panel.
+3. Buka `http://localhost/phpmyadmin`, buat database `pallet` (atau langsung import), lalu import [sql/skema.sql](sql/skema.sql) diikuti [sql/seeder.sql](sql/seeder.sql).
+4. Sesuaikan [config/database.php](config/database.php) dan `BASE_URL` di [config/app.php](config/app.php) bila perlu.
+5. Buka `http://localhost/pallet/` di browser.
 
-   Alternatif lewat terminal Laragon:
-   ```bash
-   mysql -u root < sql/skema.sql
-   mysql -u root < sql/seeder.sql
-   ```
+### Akun Demo
 
-4. **Periksa konfigurasi**
-   - `config/database.php`: default sudah diset untuk Laragon (`host=127.0.0.1`, `dbname=pallet`, user `root`, password kosong). Ubah jika kredensial MySQL lokal berbeda.
-   - `config/app.php`: pastikan `BASE_URL` sesuai nama folder di `www` (default `'/pallet'`). Jika folder diletakkan di nama lain, misalnya `C:\laragon\www\palet-app`, ubah `BASE_URL` menjadi `'/palet-app'`.
-
-5. **Buka di browser**
-   Akses `http://localhost/pallet/` (aplikasi akan mengarahkan ke halaman login).
-
-### Opsi B: Instalasi di XAMPP
-
-1. **Salin proyek ke folder `htdocs`**
-   Letakkan folder proyek di direktori `htdocs` dengan nama `pallet`:
-   ```text
-   C:\xampp\htdocs\pallet
-   ```
-
-2. **Jalankan Apache dan MySQL**
-   Buka **XAMPP Control Panel**, lalu klik **Start** pada modul **Apache** dan **MySQL**.
-
-3. **Import skema database dan data contoh lewat phpMyAdmin**
-   - Buka `http://localhost/phpmyadmin` di browser.
-   - Klik tab **Import** (tidak perlu membuat database manual karena `sql/skema.sql` sudah memuat `CREATE DATABASE IF NOT EXISTS pallet`).
-   - Pilih file `sql/skema.sql`, lalu klik **Import / Go**.
-   - Setelah database `pallet` terbentuk, klik tab **Import** lagi, pilih `sql/seeder.sql`, lalu klik **Import / Go**.
-
-4. **Periksa konfigurasi**
-   - `config/database.php`: default XAMPP juga memakai user `root` dan password kosong pada `127.0.0.1`. Sesuaikan jika password MySQL lokal sudah diubah.
-   - `config/app.php`: pastikan `BASE_URL` sesuai nama folder di `htdocs` (default `'/pallet'`).
-
-5. **Buka di browser**
-   Akses `http://localhost/pallet/`. Jika Apache XAMPP berjalan di port selain `80` (misalnya `8080`), akses melalui `http://localhost:8080/pallet/`.
-
----
-
-## Akun Demo
-
-Data contoh di `sql/seeder.sql` menyediakan satu akun admin (khusus untuk keperluan demo lokal):
+File [sql/seeder.sql](sql/seeder.sql) menyediakan satu akun admin khusus untuk demo lokal:
 
 | Username | Password |
 |---|---|
 | `admin` | `admin123` |
 
-Jika ingin mengganti password admin di `sql/seeder.sql`, buat hash baru dari terminal:
-```bash
-php -r "echo password_hash('password_baru', PASSWORD_DEFAULT);"
-```
-Lalu tempel hasil hash tersebut ke kolom `password_hash` pada tabel `users`.
-
----
-
-## ERD (Entity-Relationship Diagram)
+## Struktur Database
 
 ![ERD Aplikasi Pencatatan Palet](docs/erd.png)
 
-Struktur database terdiri dari 3 tabel (engine InnoDB, charset `utf8mb4`):
-- **`users`**: menyimpan akun admin (`id`, `username` unik, `password_hash`).
-- **`customers`**: menyimpan data customer (`id`, `nama` unik, `alamat`, `kontak`, `catatan`). Tidak ada kolom saldo karena saldo selalu dihitung dari riwayat transaksi.
-- **`pallet_transactions`**: menyimpan transaksi `keluar` dan `kembali` dalam satu tabel (`id`, `customer_id`, `tipe`, `jumlah`, `tanggal`, `no_surat_jalan`, `kondisi`, `catatan`, `created_by`).
-  - Relasi `customers` 1 ke banyak `pallet_transactions` (`ON DELETE RESTRICT`).
-  - Relasi `users` 1 ke banyak `pallet_transactions` (`ON DELETE RESTRICT`).
-  - Indeks unik gabungan `(tipe, no_surat_jalan)` mencegah nomor surat jalan ganda untuk tipe transaksi yang sama.
+Database `pallet` memakai engine InnoDB dengan charset `utf8mb4` dan terdiri dari tiga tabel:
 
----
+- **`users`**: menyimpan akun admin (`id`, `username` unik, `password_hash`, `created_at`).
+- **`customers`**: menyimpan data master customer (`id`, `nama` unik, `alamat`, `kontak`, `catatan`, `created_at`, `updated_at`). Tabel ini tidak memiliki kolom saldo.
+- **`pallet_transactions`**: menyimpan seluruh transaksi keluar dan kembali dalam satu tabel (`id`, `customer_id`, `tipe`, `jumlah`, `tanggal`, `no_surat_jalan`, `kondisi`, `catatan`, `created_by`, `created_at`). Relasi ke `customers` dan `users` memakai `ON DELETE RESTRICT`. Kombinasi `(tipe, no_surat_jalan)` diberi indeks unik.
 
 ## Struktur Folder
 
 ```text
 pallet/
-├── config/
-│   ├── app.php                 # Konstanta BASE_URL, UMUR_BATAS_HARI (30), zona waktu Asia/Jakarta
-│   └── database.php            # Fungsi db() untuk koneksi PDO MySQL
-├── docs/
-│   ├── erd.png                 # Gambar ERD 3 tabel
-│   ├── PRD.md                  # Tujuan, ruang lingkup, dan aturan bisnis
-│   ├── SPEC.md                 # Spesifikasi teknis dan kasus uji
-│   ├── PLAN.md                 # Rencana kerja dan persiapan interview
-│   └── TASKS.md                # Daftar kerja berurutan
-├── includes/
-│   ├── auth.php                # login_user, require_login, logout_user
-│   ├── csrf.php                # csrf_token, csrf_field, csrf_verify (hash_equals)
-│   ├── footer.php              # Penutup HTML dan skrip Bootstrap
-│   ├── header.php              # Header HTML, navbar Bootstrap, dan tampilan flash message
-│   ├── helpers.php             # e, url, redirect, flash_set, flash_get, format_tanggal, mulai_session
-│   └── pallet.php              # Satu-satunya tempat logika saldo & FIFO: hitung_saldo, hitung_umur_terlama, ambil_rekap
-├── pages/
-│   ├── customer_delete.php     # Proses hapus customer (POST + CSRF + cek transaksi)
-│   ├── customer_form.php       # Form tambah dan ubah customer
-│   ├── customer_index.php      # Daftar customer
-│   ├── export_rekap.php        # Ekspor rekap ke CSV (BOM UTF-8, pemisah ;)
-│   ├── export_transaksi.php    # Ekspor riwayat sesuai filter aktif ke CSV
-│   ├── login.php               # Halaman login admin
-│   ├── logout.php              # Proses logout dan penghapusan session
-│   ├── rekap.php               # Rekap saldo, umur FIFO, dan status per customer
-│   ├── transaksi_index.php     # Riwayat transaksi dengan filter dinamis
-│   ├── transaksi_keluar.php    # Form pencatatan palet keluar
-│   └── transaksi_kembali.php   # Form pencatatan palet kembali + validasi saldo
-├── sql/
-│   ├── skema.sql               # DDL pembuatan database dan 3 tabel
-│   └── seeder.sql              # Data contoh (1 admin, 5 customer, 20 transaksi)
-├── index.php                   # Dashboard ringkasan
-└── README.md
+├── assets/     Aset lokal SB Admin 2, Bootstrap 4.6, jQuery, Font Awesome, dan custom.css
+├── config/     Konfigurasi aplikasi (BASE_URL, batas umur, zona waktu) dan koneksi PDO
+├── docs/       Dokumen perencanaan, spesifikasi, dan gambar ERD
+├── includes/   Fungsi autentikasi, CSRF, helper umum, logika saldo dan FIFO, header, footer
+├── pages/      Seluruh halaman fitur dan endpoint proses (satu halaman satu file)
+├── sql/        Skema tabel (skema.sql) dan data contoh (seeder.sql)
+├── index.php   Halaman dashboard utama
+└── README.md   Dokumentasi proyek
 ```
 
----
+## Asumsi dan Alasan Keputusan
 
-## Asumsi dan Alasan
+### Asumsi Bisnis
 
-| Asumsi | Alasan |
-|---|---|
-| PHP native tanpa framework | Ruang lingkup aplikasi kecil sehingga kode ringkas, minim lapisan abstraksi, dan mudah dijelaskan serta dimodifikasi langsung. |
-| Satu peran pengguna (Admin) | Fokus versi awal adalah akurasi pencatatan operasional; manajemen hak akses bertingkat berada di luar cakupan 3 hari. |
-| Saldo dihitung dari transaksi, bukan disimpan di kolom | Mencegah selisih antara angka saldo dan riwayat surat jalan karena hanya ada satu sumber kebenaran. |
-| Transaksi bersifat *append-only* (tidak bisa diedit atau dihapus) | Menjaga jejak audit tetap utuh dan mencegah saldo customer berubah menjadi negatif akibat pengubahan transaksi lama. |
-| Palet rusak dan hilang tetap mengurangi saldo | Palet tersebut tidak lagi berada di tangan customer, namun status kondisinya tetap tercatat per transaksi untuk penelusuran. |
-| Satu jenis palet dan satu lokasi per customer | Membatasi kompleksitas skema agar versi pertama selesai rapi, sementara struktur relasi siap dikembangkan. |
-| Batas umur "Perlu tindak lanjut" = 30 hari (`UMUR_BATAS_HARI`) | Angka kebijakan awal yang disimpan dalam satu konstanta di `config/app.php` agar mudah diubah kapan saja. |
-| Umur palet dihitung dengan metode FIFO | Menganggap pengembalian menutup pengiriman paling lama terlebih dahulu sehingga relevan untuk pemantauan keterlambatan dan penagihan. |
-| Ekspor CSV memakai BOM UTF-8 dan pemisah titik koma (`;`) | Agar file CSV langsung terbuka rapi per kolom dengan karakter UTF-8 yang benar di Microsoft Excel pengaturan regional Indonesia. |
+| Keputusan | Alasan | Alternatif yang tidak dipilih | Konsekuensi atau batasan |
+|---|---|---|---|
+| Satu jenis palet | Ruang lingkup tugas awal difokuskan pada akurasi alur keluar, kembali, dan saldo. Pemisahan ukuran atau material palet akan menambah tabel master dan kompleksitas form. | Tabel master `pallet_types` dengan saldo per jenis palet. | Aplikasi belum bisa membedakan stok palet kayu ukuran berbeda atau palet plastik pada customer yang sama. |
+| Satu lokasi per customer | Satu kolom `alamat` pada tabel `customers` cukup untuk melacak kewajiban palet per entitas customer. Pengelolaan multi-gudang berada di luar target waktu pengerjaan awal. | Tabel relasi `customer_locations` untuk banyak gudang per customer. | Jika satu perusahaan punya beberapa pabrik atau gudang terpisah, pencatatannya harus digabung atau dibuat sebagai customer berbeda. |
+| Palet rusak dan hilang tetap mengurangi saldo | Palet yang kembali rusak atau dinyatakan hilang tidak lagi berada di tangan customer sehingga tidak dihitung sebagai palet yang masih dipinjam. Status kondisinya tetap tersimpan per transaksi untuk penelusuran. | Hanya kondisi `baik` yang mengurangi saldo, sementara rusak dan hilang dipisah ke tabel klaim. | Aplikasi belum memisahkan nilai ganti rugi untuk palet rusak atau hilang karena fokus v1 hanya pada posisi stok. |
+| Batas umur tindak lanjut 30 hari (`UMUR_BATAS_HARI`) | Angka 30 hari dipilih sebagai ambang awal pemantauan palet lama. Nilai disimpan dalam satu konstanta di `config/app.php` agar mudah diubah sesuai kebijakan. | Batas umur berbeda untuk tiap customer yang disimpan di database. | Seluruh customer memakai batas hari yang sama dan perubahan batas memerlukan edit konstanta di kode. |
+| Satu peran pengguna (Admin) | Fokus versi awal adalah pencatatan operasional harian oleh staf gudang. Pembagian peran dan hak akses bertingkat membutuhkan manajemen user terpisah. | Sistem multi-peran seperti operator, supervisor, dan keuangan. | Semua akun admin memiliki hak yang sama dan tidak ada pemisahan wewenang persetujuan. |
 
----
+### Keputusan Teknis
 
-## Batasan (v1)
+| Keputusan | Alasan | Alternatif yang tidak dipilih | Konsekuensi atau batasan |
+|---|---|---|---|
+| PHP native tanpa framework dan tanpa Composer | Ukuran proyek kecil sehingga struktur satu halaman satu file lebih ringkas dan cepat ditelusuri. Proyek juga langsung jalan di Laragon atau XAMPP tanpa langkah instalasi dependensi. | Framework seperti Laravel atau CodeIgniter dengan Composer. | Fitur seperti routing terpusat, ORM, validasi deklaratif, dan migrasi harus ditulis manual. |
+| Satu tabel transaksi dengan kolom `tipe` | Transaksi keluar dan kembali punya struktur kolom yang hampir sama dan selalu dibaca bersama untuk menghitung saldo serta riwayat. Satu tabel membuat query agregasi dan urutan kronologis lebih sederhana. | Dua tabel terpisah (`pallet_out` dan `pallet_in`) lalu digabung dengan `UNION`. | Kolom `kondisi` harus dibolehkan `NULL` di level database sehingga kewajiban isi kondisi saat kembali bergantung pada validasi PHP. |
+| Saldo dihitung dari transaksi, tidak disimpan sebagai kolom | Sumber kebenaran hanya satu yaitu riwayat transaksi. Cara ini mencegah angka saldo berbeda dari total surat jalan yang tercatat. | Menyimpan kolom `saldo` di tabel `customers` dan memperbaruinya tiap transaksi. | Perhitungan saldo membaca tabel transaksi setiap kali dibutuhkan. Pada implementasi saat ini, `ambil_rekap()` memanggil query per customer (pola N+1) sehingga akan melambat jika jumlah customer dan transaksi sangat besar. |
+| Transaksi append-only (tidak ada edit atau hapus transaksi) | Riwayat surat jalan tetap utuh sebagai jejak audit. Pendekatan ini juga mencegah pengubahan transaksi lama yang bisa membuat saldo historis menjadi negatif. | Mengizinkan edit atau hapus transaksi dengan perhitungan ulang saldo. | Jika admin salah memasukkan angka, tanggal, atau kondisi, saat ini belum ada fitur pembatalan (`void`) di aplikasi untuk mengoreksinya. |
+| Perhitungan umur palet dengan metode FIFO | Pengembalian palet dianggap menutup pengiriman paling lama lebih dulu. Metode ini wajar dipakai pada pelacakan aset sewa karena tiap palet tidak memiliki nomor seri individual. | Pelacakan per nomor seri palet atau pemilihan batch pengiriman manual saat kembali. | Fungsi `hitung_umur_terlama()` mengambil seluruh transaksi customer ke PHP untuk dihitung, sehingga kinerjanya bisa menurun jika satu customer punya puluhan ribu transaksi. |
+| Nomor surat jalan otomatis (`KLR`/`KBL`) dengan penanganan bentrok | Pembuatan nomor otomatis mencegah salah ketik dan duplikasi oleh admin. Indeks unik `(tipe, no_surat_jalan)` ditambah percobaan ulang hingga 3 kali saat kode error `1062` melindungi dari bentrok nomor urut. | Input nomor surat jalan manual oleh admin atau memakai tabel penomoran khusus dengan kunci baris. | Penomoran memakai `COUNT(*) + 1` per tipe dan tanggal, sehingga bila terjadi banyak input serentak lebih dari 3 kali bentrok, percobaan simpan bisa gagal dan harus diulang manual. |
+| Tampilan SB Admin 2 (Bootstrap 4.6) dengan aset lokal | Template SB Admin 2 menyediakan tata letak dashboard, sidebar, tabel responsif, dan modal siap pakai. Penyimpanan aset di folder `assets/` membuat tampilan tetap berjalan tanpa koneksi internet. | Memakai Bootstrap 5 lewat CDN atau menulis seluruh CSS dari nol. | Ukuran repositori sedikit lebih besar karena menyimpan aset vendor lokal, dan penulisan kelas HTML harus mengikuti aturan Bootstrap 4.6. |
+| Ekspor CSV dengan BOM UTF-8 dan pemisah titik koma | Microsoft Excel dengan pengaturan regional Indonesia umumnya memisahkan kolom CSV memakai titik koma dan membutuhkan BOM UTF-8 agar karakter terbaca benar. Implementasinya cukup memakai `fputcsv()` bawaan PHP tanpa pustaka tambahan. | Memakai pustaka PhpSpreadsheet untuk file `.xlsx` atau CSV pemisah koma. | File CSV tidak membawa format gaya sel seperti warna atau lebar kolom, dan saat ini belum mensterilkan awalan karakter rumus spreadsheet. |
 
-- **Transaksi bersamaan (*concurrency*) belum ditangani**: jika dua admin mencatat palet kembali untuk customer yang sama pada milidetik yang sama, saldo berpotensi tidak konsisten. Solusi untuk lingkungan multi-admin adalah membungkus pengecekan saldo dan `INSERT` di dalam transaksi database (`BEGIN` / `COMMIT`) dengan penguncian baris (`SELECT ... FOR UPDATE`).
-- **Tanggal kembali mundur terhadap tanggal keluar**: sistem menolak tanggal masa depan, tetapi belum membatasi transaksi kembali yang tanggalnya lebih awal daripada transaksi keluar pertama customer.
-- **Kinerja perhitungan rekap pada data sangat besar**: `ambil_rekap()` memanggil `hitung_saldo()` dan `hitung_umur_terlama()` per customer (pola *N+1 query*) dan membaca seluruh riwayat customer ke PHP. Ini cukup cepat untuk puluhan hingga ratusan transaksi, tetapi perlu optimasi query atau pengarsipan jika transaksi mencapai puluhan ribu baris per customer.
-- **Belum ada pencarian customer dan pagination riwayat**: seluruh daftar ditampilkan dalam satu halaman karena masuk prioritas *Could*.
-- **Ketergantungan CDN untuk tampilan**: Bootstrap 5 dimuat melalui CDN sehingga tata letak memerlukan akses internet saat dibuka.
+## Keamanan
 
----
+Langkah keamanan yang diterapkan di kode saat ini:
+
+- **Query database**: seluruh query memakai PDO `prepared statement` dengan `PDO::ATTR_EMULATE_PREPARES => false` tanpa menyambung input langsung ke string SQL.
+- **Output HTML**: seluruh output data dinamis dibungkus fungsi `e()` yang memanggil `htmlspecialchars` dengan `ENT_QUOTES` dan `UTF-8`.
+- **Password**: password disimpan dalam bentuk hash dari `password_hash()` dan diperiksa memakai `password_verify()`.
+- **Session**: cookie session diatur dengan `httponly` dan `samesite` `Lax`, serta ID session diregenerasi lewat `session_regenerate_id(true)` saat login berhasil.
+- **Proteksi CSRF**: token acak disimpan di session dan diverifikasi memakai `hash_equals` pada form login, tambah dan ubah customer, hapus customer, palet keluar, dan palet kembali.
+- **Proteksi halaman**: fungsi `require_login()` dipanggil di awal `index.php` dan seluruh halaman fitur serta ekspor CSV.
+- **Aksi hapus**: penghapusan customer hanya diproses lewat metode `POST` dan menolak akses `GET`.
+- **Pesan error**: exception database ditangani dengan blok `try/catch` dan hanya menampilkan pesan umum ke pengguna tanpa stack trace atau path server.
+
+## Batasan Aplikasi
+
+- **Transaksi bersamaan belum dikunci**: validasi saldo dan penyimpanan pada `pages/transaksi_kembali.php` belum dibungkus transaksi database dan penguncian baris (`SELECT ... FOR UPDATE`), sehingga dua admin yang menginput pengembalian bersamaan untuk customer sama berpotensi membuat saldo negatif.
+- **Belum ada koreksi atau pembatalan transaksi**: transaksi bersifat append-only dan belum memiliki fitur `void` atau transaksi penyesuaian.
+- **Belum ada pencarian customer dan pagination**: daftar customer, riwayat transaksi, rekap, dan detail customer menampilkan seluruh data dalam satu halaman.
+- **Pola N+1 query pada rekap dan dropdown kembali**: `ambil_rekap()` dan `pages/transaksi_kembali.php` memanggil `hitung_saldo()` di dalam perulangan per customer, sehingga performa akan menurun pada volume data yang sangat besar.
+- **Tanggal kembali belum dibandingkan dengan tanggal keluar pertama**: validasi hanya menolak tanggal yang melebihi hari ini.
+- **Form logout belum memakai CSRF dan pesan flash logout tidak tampil**: form logout di `includes/footer.php` belum menyertakan token CSRF, `pages/logout.php` belum membatasi akses ke `POST` atau `require_login()`, dan pesan flash setelah logout tidak muncul karena cookie session lama dihapus sebelum flash diset.
+- **Belum ada pembatasan percobaan login dan manajemen akun**: halaman login belum membatasi percobaan gagal berulang, dan belum ada halaman ganti password atau tambah admin.
+- **Ekspor CSV belum mensterilkan awalan rumus**: nilai teks yang diawali karakter seperti `=`, `+`, `-`, atau `@` belum diberi awalan pengaman untuk Excel.
+- **Di luar cakupan versi 1**: belum mendukung tarif sewa dan tagihan, banyak jenis palet, banyak lokasi per customer, banyak peran pengguna, notifikasi otomatis, dan ekspor PDF.
 
 ## Pengembangan Lanjutan
 
-- Perhitungan tarif sewa palet dan pembuatan tagihan otomatis berdasarkan lama pinjam
-- Dukungan banyak jenis atau ukuran palet serta banyak lokasi gudang per customer
-- Hak akses pengguna bertingkat (misalnya operator gudang, supervisor, dan keuangan)
-- Mekanisme koreksi transaksi melalui pembatalan (*void*) atau transaksi penyesuaian agar jejak audit tetap terjaga
-- Penanganan transaksi bersamaan menggunakan transaksi database dan penguncian baris
-- Notifikasi otomatis untuk customer yang melewati batas umur palet di luar
-- Pencarian customer, pagination riwayat transaksi, dan ekspor laporan PDF
+- Menambahkan transaksi database dan penguncian baris pada proses palet kembali untuk menangani input bersamaan.
+- Menambahkan mekanisme pembatalan (`void`) atau penyesuaian transaksi agar kesalahan input tetap bisa dikoreksi tanpa merusak jejak audit.
+- Menambahkan pencarian customer, pagination pada daftar dan riwayat, serta optimasi query rekap.
+- Melengkapi proteksi CSRF dan pengecekan `POST` pada logout, pembatasan percobaan login, serta sterilisasi sel CSV.
+- Menambahkan halaman manajemen akun, hak akses bertingkat, perhitungan tarif sewa, dukungan banyak jenis palet dan banyak lokasi, notifikasi palet terlambat, serta ekspor PDF.
+
+## Penggunaan AI
+
+AI digunakan sebagai alat bantu selama pengerjaan proyek ini, antara lain untuk membantu penyusunan kerangka kode, perapian tampilan antarmuka, pengujian, dan penulisan draf dokumentasi. Bagian inti logika bisnis yaitu fungsi `hitung_saldo()` dan `hitung_umur_terlama()` pada `includes/pallet.php` saya tulis sendiri. [ISI SENDIRI: tambahkan pengalaman pribadi Anda saat mengerjakan bagian inti, kendala yang ditemui, atau bagian mana yang Anda modifikasi dan verifikasi sendiri.]
+
+## Kredit dan Lisensi
+
+Tampilan antarmuka menggunakan template **SB Admin 2** karya **Start Bootstrap LLC** yang dirilis di bawah **lisensi MIT**. Salinan lengkap lisensi tersedia di [assets/LICENSE-sb-admin-2.txt](assets/LICENSE-sb-admin-2.txt).
