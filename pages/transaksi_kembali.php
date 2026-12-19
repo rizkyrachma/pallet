@@ -35,7 +35,6 @@ $customerId = '';
 $tanggal = $hariIni;
 $jumlahMentah = '';
 $kondisi = '';
-$noSuratJalan = '';
 $catatan = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -43,7 +42,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $tanggal = trim((string) ($_POST['tanggal'] ?? ''));
     $jumlahMentah = trim((string) ($_POST['jumlah'] ?? ''));
     $kondisi = trim((string) ($_POST['kondisi'] ?? ''));
-    $noSuratJalan = trim((string) ($_POST['no_surat_jalan'] ?? ''));
     $catatan = trim((string) ($_POST['catatan'] ?? ''));
 
     if (!csrf_verify()) {
@@ -108,33 +106,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $errors[] = 'Kondisi tidak valid. Pilih baik, rusak, atau hilang.';
         }
 
-        // 5. Validasi nomor surat jalan wajib diisi dan unik untuk tipe kembali (BR-06).
-        if ($noSuratJalan === '') {
-            $errors[] = 'Nomor surat jalan wajib diisi.';
-        } elseif (mb_strlen($noSuratJalan) > 50) {
-            $errors[] = 'Nomor surat jalan maksimal 50 karakter.';
-        } else {
-            try {
-                $stCekSj = $pdo->prepare(
-                    "SELECT id FROM pallet_transactions
-                     WHERE tipe = 'kembali' AND no_surat_jalan = :no
-                     LIMIT 1"
-                );
-                $stCekSj->execute([':no' => $noSuratJalan]);
-                if ($stCekSj->fetch()) {
-                    $errors[] = 'Nomor surat jalan sudah digunakan untuk transaksi kembali.';
-                }
-            } catch (PDOException $e) {
-                $errors[] = 'Gagal memeriksa nomor surat jalan.';
-            }
-        }
-
-        // 6. Validasi panjang catatan opsional.
+        // 5. Validasi panjang catatan opsional.
         if (mb_strlen($catatan) > 255) {
             $errors[] = 'Catatan maksimal 255 karakter.';
         }
 
-        // 7. Validasi jumlah kembali tidak melebihi saldo saat ini (BR-03).
+        // 6. Validasi jumlah kembali tidak melebihi saldo saat ini (BR-03).
         if ($customerIdInt !== null && $jumlahInt !== null) {
             try {
                 $saldoSaatIni = hitung_saldo($pdo, $customerIdInt);
@@ -146,33 +123,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
 
-        // Simpan transaksi kembali jika semua validasi lolos.
+        // Simpan transaksi kembali dengan nomor surat jalan otomatis (BR-06).
+        // Jika terjadi duplikat (MySQL error 1062), buat nomor baru dan coba lagi maksimal 3 kali.
         if (empty($errors)) {
             try {
-                $stSimpan = $pdo->prepare(
-                    "INSERT INTO pallet_transactions
-                        (customer_id, tipe, jumlah, tanggal, no_surat_jalan, kondisi, catatan, created_by)
-                     VALUES
-                        (:customer_id, 'kembali', :jumlah, :tanggal, :no_surat_jalan, :kondisi, :catatan, :created_by)"
-                );
-                $stSimpan->execute([
-                    ':customer_id'    => $customerIdInt,
-                    ':jumlah'         => $jumlahInt,
-                    ':tanggal'        => $tanggal,
-                    ':no_surat_jalan' => $noSuratJalan,
-                    ':kondisi'        => $kondisi,
-                    ':catatan'        => $catatan !== '' ? $catatan : null,
-                    ':created_by'     => (int) $_SESSION['user_id'],
-                ]);
+                $noSuratJalan = '';
+                for ($percobaan = 1; $percobaan <= 3; $percobaan++) {
+                    $noSuratJalan = buat_nomor_surat_jalan($pdo, 'kembali', $tanggal);
+                    try {
+                        $stSimpan = $pdo->prepare(
+                            "INSERT INTO pallet_transactions
+                                (customer_id, tipe, jumlah, tanggal, no_surat_jalan, kondisi, catatan, created_by)
+                             VALUES
+                                (:customer_id, 'kembali', :jumlah, :tanggal, :no_surat_jalan, :kondisi, :catatan, :created_by)"
+                        );
+                        $stSimpan->execute([
+                            ':customer_id'    => $customerIdInt,
+                            ':jumlah'         => $jumlahInt,
+                            ':tanggal'        => $tanggal,
+                            ':no_surat_jalan' => $noSuratJalan,
+                            ':kondisi'        => $kondisi,
+                            ':catatan'        => $catatan !== '' ? $catatan : null,
+                            ':created_by'     => (int) $_SESSION['user_id'],
+                        ]);
+                        break;
+                    } catch (PDOException $e) {
+                        $kodeMysql = (int) ($e->errorInfo[1] ?? 0);
+                        if ($kodeMysql === 1062 && $percobaan < 3) {
+                            continue;
+                        }
+                        throw $e;
+                    }
+                }
 
-                flash_set('success', 'Palet kembali berhasil dicatat.');
+                flash_set('success', 'Palet kembali berhasil dicatat. Nomor: ' . $noSuratJalan . '.');
                 redirect('pages/transaksi_index.php');
             } catch (PDOException $e) {
-                if ($e->getCode() === '23000') {
-                    $errors[] = 'Nomor surat jalan sudah digunakan untuk transaksi kembali.';
-                } else {
-                    $errors[] = 'Gagal menyimpan transaksi palet kembali. Silakan coba lagi.';
-                }
+                $errors[] = 'Gagal menyimpan transaksi palet kembali. Silakan coba lagi.';
             }
         }
     }
@@ -182,8 +169,8 @@ $judulHalaman = 'Catat Palet Kembali';
 require __DIR__ . '/../includes/header.php';
 ?>
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h1 class="h4 mb-0">Catat Palet Kembali</h1>
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+    <h1 class="h4 mb-2 mb-sm-0">Catat Palet Kembali</h1>
     <a href="<?= e(url('pages/transaksi_index.php')) ?>" class="btn btn-outline-secondary">Lihat Riwayat</a>
 </div>
 
@@ -205,12 +192,16 @@ require __DIR__ . '/../includes/header.php';
 
 <div class="card">
     <div class="card-body">
-        <form method="post" action="<?= e(url('pages/transaksi_kembali.php')) ?>">
+        <form
+            method="post"
+            action="<?= e(url('pages/transaksi_kembali.php')) ?>"
+            data-confirm="<?= e('Catat palet kembali? Transaksi tidak dapat diubah atau dihapus setelah disimpan.') ?>"
+        >
             <?= csrf_field() ?>
 
             <div class="mb-3">
-                <label for="customer_id" class="form-label">Customer <span class="text-danger">*</span></label>
-                <select class="form-select" id="customer_id" name="customer_id" required>
+                <label for="customer_id">Customer <span class="text-danger">*</span></label>
+                <select class="custom-select" id="customer_id" name="customer_id" required>
                     <option value="">-- Pilih Customer --</option>
                     <?php foreach ($customers as $c): ?>
                         <?php $cid = (int) $c['id']; ?>
@@ -219,12 +210,12 @@ require __DIR__ . '/../includes/header.php';
                         </option>
                     <?php endforeach; ?>
                 </select>
-                <div class="form-text">Jumlah palet kembali tidak boleh melebihi saldo customer saat ini.</div>
+                <div class="form-text text-muted">Jumlah palet kembali tidak boleh melebihi saldo customer saat ini.</div>
             </div>
 
             <div class="row">
                 <div class="col-md-4 mb-3">
-                    <label for="tanggal" class="form-label">Tanggal <span class="text-danger">*</span></label>
+                    <label for="tanggal">Tanggal <span class="text-danger">*</span></label>
                     <input
                         type="date"
                         class="form-control"
@@ -236,7 +227,7 @@ require __DIR__ . '/../includes/header.php';
                 </div>
 
                 <div class="col-md-4 mb-3">
-                    <label for="jumlah" class="form-label">Jumlah Palet <span class="text-danger">*</span></label>
+                    <label for="jumlah">Jumlah Palet <span class="text-danger">*</span></label>
                     <input
                         type="text"
                         inputmode="numeric"
@@ -250,8 +241,8 @@ require __DIR__ . '/../includes/header.php';
                 </div>
 
                 <div class="col-md-4 mb-3">
-                    <label for="kondisi" class="form-label">Kondisi <span class="text-danger">*</span></label>
-                    <select class="form-select" id="kondisi" name="kondisi" required>
+                    <label for="kondisi">Kondisi <span class="text-danger">*</span></label>
+                    <select class="custom-select" id="kondisi" name="kondisi" required>
                         <option value="">-- Pilih Kondisi --</option>
                         <option value="baik"<?= $kondisi === 'baik' ? ' selected' : '' ?>>Baik</option>
                         <option value="rusak"<?= $kondisi === 'rusak' ? ' selected' : '' ?>>Rusak</option>
@@ -261,21 +252,7 @@ require __DIR__ . '/../includes/header.php';
             </div>
 
             <div class="mb-3">
-                <label for="no_surat_jalan" class="form-label">Nomor Surat Jalan <span class="text-danger">*</span></label>
-                <input
-                    type="text"
-                    class="form-control"
-                    id="no_surat_jalan"
-                    name="no_surat_jalan"
-                    maxlength="50"
-                    value="<?= e($noSuratJalan) ?>"
-                    placeholder="Contoh: SJ-IN-001"
-                    required
-                >
-            </div>
-
-            <div class="mb-3">
-                <label for="catatan" class="form-label">Catatan</label>
+                <label for="catatan">Catatan</label>
                 <input
                     type="text"
                     class="form-control"
@@ -287,7 +264,9 @@ require __DIR__ . '/../includes/header.php';
                 >
             </div>
 
-            <button type="submit" class="btn btn-primary"<?= empty($customers) ? ' disabled' : '' ?>>Simpan Palet Kembali</button>
+            <div class="form-text text-muted mb-3">Nomor surat jalan dibuat otomatis saat disimpan.</div>
+
+            <button type="submit" class="btn btn-primary btn-hp-block"<?= empty($customers) ? ' disabled' : '' ?>>Simpan Palet Kembali</button>
         </form>
     </div>
 </div>

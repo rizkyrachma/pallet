@@ -179,6 +179,9 @@ function hitung_umur_terlama(PDO $pdo, int $customerId): ?int {
 
 // Rekap semua customer: total_keluar, total_kembali, saldo, umur_hari.
 function ambil_rekap(PDO $pdo, ?string $cari = null): array { /* query agregasi + loop umur */ }
+
+// Log transaksi satu customer: dipisah menjadi dua daftar (keluar dan kembali) serta dua total, tanpa saldo berjalan.
+function ambil_log_customer(PDO $pdo, int $customerId): array { /* 1 query -> pisah keluar & kembali + total masing-masing */ }
 ```
 
 Pseudocode `ambil_rekap`:
@@ -205,14 +208,15 @@ Semua halaman selain `login.php` memanggil `require_login()` di baris awal. Jika
 | `customer_delete.php` | Hanya `POST` dengan CSRF. Jika punya transaksi, tolak dengan pesan "Customer sudah memiliki transaksi dan tidak dapat dihapus." |
 
 ### 6.4 Palet Keluar (`pages/transaksi_keluar.php`)
-- Input: `customer_id` (dropdown), `tanggal` (default hari ini), `jumlah`, `no_surat_jalan`, `catatan`.
-- Validasi: customer ada, jumlah bilangan bulat > 0, tanggal valid dan tidak melebihi hari ini, surat jalan tidak kosong dan belum dipakai untuk tipe `keluar`.
-- Proses: `INSERT` dengan `tipe='keluar'`, `kondisi=NULL`, `created_by` dari session.
-- Sukses: flash "Palet keluar berhasil dicatat." lalu redirect ke riwayat.
+- Input: `customer_id` (dropdown), `tanggal` (default hari ini), `jumlah`, `catatan`.
+- Validasi: customer ada, jumlah bilangan bulat > 0, tanggal valid dan tidak melebihi hari ini.
+- Proses: nomor surat jalan dibuat oleh `buat_nomor_surat_jalan()` saat `INSERT` (format `KLR-YYYYMMDD-NNN`), `tipe='keluar'`, `kondisi=NULL`, `created_by` dari session.
+- Sukses: flash menampilkan pesan berhasil beserta nomor surat jalan yang dibuat, lalu redirect ke riwayat.
 
 ### 6.5 Palet Kembali (`pages/transaksi_kembali.php`)
-- Input: sama dengan keluar, ditambah `kondisi` (baik, rusak, hilang).
+- Input: sama dengan keluar (tanpa input nomor surat jalan), ditambah `kondisi` (baik, rusak, hilang).
 - Validasi tambahan: kondisi harus salah satu dari tiga nilai, `jumlah <= hitung_saldo(customer)`.
+- Proses: nomor surat jalan dibuat oleh `buat_nomor_surat_jalan()` saat `INSERT` (format `KBL-YYYYMMDD-NNN`), `tipe='kembali'`, `created_by` dari session.
 - Error saldo: "Jumlah kembali (X) melebihi saldo customer (Y)."
 - Form menampilkan saldo customer terpilih (info) agar admin tahu batasnya.
 
@@ -258,7 +262,6 @@ Semua halaman selain `login.php` memanggil `require_login()` di baris awal. Jika
 | Field wajib kosong | "[Nama field] wajib diisi." |
 | Jumlah tidak valid | "Jumlah harus berupa bilangan bulat lebih dari 0." |
 | Tanggal masa depan | "Tanggal tidak boleh melebihi hari ini." |
-| Surat jalan ganda | "Nomor surat jalan sudah digunakan untuk transaksi [tipe]." |
 | Kembali melebihi saldo | "Jumlah kembali (X) melebihi saldo customer (Y)." |
 | Token tidak valid | "Sesi form tidak valid. Muat ulang halaman dan coba lagi." |
 
@@ -267,6 +270,7 @@ Semua halaman selain `login.php` memanggil `require_login()` di baris awal. Jika
 - 1 user admin. Hash dibuat dengan `php -r "echo password_hash('admin123', PASSWORD_DEFAULT);"`, tempel ke seeder. Tulis kredensial di README (khusus demo).
 - 5 customer dengan nama fiktif.
 - Sekitar 20 transaksi memakai `DATE_SUB(CURDATE(), INTERVAL n DAY)` agar umur palet tetap relevan kapan pun dijalankan.
+- Nomor surat jalan di seeder memakai format yang sama (`KLR-YYYYMMDD-NNN` dan `KBL-YYYYMMDD-NNN`).
 - Wajib mencakup:
   1. Customer dengan saldo 0 (lunas).
   2. Customer dengan batch keluar lebih dari 30 hari belum kembali.
@@ -285,7 +289,7 @@ Semua halaman selain `login.php` memanggil `require_login()` di baris awal. Jika
 | TC-05 | Keluar 100 palet untuk customer baru | Saldo menjadi 100 |
 | TC-06 | Keluar dengan jumlah 0 atau negatif atau huruf | Ditolak |
 | TC-07 | Keluar dengan tanggal besok | Ditolak |
-| TC-08 | Surat jalan keluar yang sama dipakai dua kali | Ditolak |
+| TC-08 | Dua transaksi keluar di tanggal sama | Menghasilkan nomor berurutan, -001 lalu -002 |
 | TC-09 | Kembali 40 baik dari saldo 100 | Saldo menjadi 60 |
 | TC-10 | Kembali 61 dari saldo 60 | Ditolak dengan pesan saldo |
 | TC-11 | Kembali 5 rusak dan 5 hilang | Saldo berkurang 10, kondisi tersimpan |
@@ -295,6 +299,7 @@ Semua halaman selain `login.php` memanggil `require_login()` di baris awal. Jika
 | TC-15 | Input `' OR 1=1 --` di pencarian | Diperlakukan sebagai teks biasa |
 | TC-16 | Kirim form tanpa token CSRF | Ditolak |
 | TC-17 | Ekspor CSV dibuka di Excel | Kolom terpisah rapi, karakter benar |
+| TC-18 | Customer dengan keluar 100 dan kembali 40 (kondisi baik) | Tabel keluar: 1 baris dan total 100. Tabel kembali: 1 baris, kondisi Baik, total 40. Kartu saldo: 60 |
 
 ## 11. Definition of Done
 

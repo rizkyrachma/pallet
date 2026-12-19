@@ -123,17 +123,17 @@ if (!empty($filterAktif)) {
     $pathEkspor .= '?' . http_build_query($filterAktif);
 }
 $warnaKondisi = [
-    'baik'   => 'bg-success',
-    'rusak'  => 'bg-warning text-dark',
-    'hilang' => 'bg-danger',
+    'baik'   => 'badge-success',
+    'rusak'  => 'badge-warning',
+    'hilang' => 'badge-danger',
 ];
 
 $judulHalaman = 'Riwayat Transaksi';
 require __DIR__ . '/../includes/header.php';
 ?>
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h1 class="h4 mb-0">Riwayat Transaksi</h1>
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+    <h1 class="h4 mb-2 mb-sm-0">Riwayat Transaksi</h1>
     <a href="<?= e(url($pathEkspor)) ?>" class="btn btn-success">Ekspor CSV</a>
 </div>
 
@@ -149,9 +149,9 @@ require __DIR__ . '/../includes/header.php';
 
 <div class="card mb-3">
     <div class="card-body">
-        <form method="get" action="<?= e(url('pages/transaksi_index.php')) ?>" class="row g-3 align-items-end">
-            <div class="col-sm-6 col-md-3">
-                <label for="dari" class="form-label">Dari Tanggal</label>
+        <form method="get" action="<?= e(url('pages/transaksi_index.php')) ?>" class="row align-items-end">
+            <div class="col-sm-6 col-md-3 mb-3">
+                <label for="dari">Dari Tanggal</label>
                 <input
                     type="date"
                     class="form-control"
@@ -161,8 +161,8 @@ require __DIR__ . '/../includes/header.php';
                 >
             </div>
 
-            <div class="col-sm-6 col-md-3">
-                <label for="sampai" class="form-label">Sampai Tanggal</label>
+            <div class="col-sm-6 col-md-3 mb-3">
+                <label for="sampai">Sampai Tanggal</label>
                 <input
                     type="date"
                     class="form-control"
@@ -172,9 +172,9 @@ require __DIR__ . '/../includes/header.php';
                 >
             </div>
 
-            <div class="col-sm-6 col-md-3">
-                <label for="customer_id" class="form-label">Customer</label>
-                <select class="form-select" id="customer_id" name="customer_id">
+            <div class="col-sm-6 col-md-3 mb-3">
+                <label for="customer_id">Customer</label>
+                <select class="custom-select" id="customer_id" name="customer_id">
                     <option value="">-- Semua Customer --</option>
                     <?php foreach ($customers as $c): ?>
                         <?php $cid = (int) $c['id']; ?>
@@ -185,19 +185,19 @@ require __DIR__ . '/../includes/header.php';
                 </select>
             </div>
 
-            <div class="col-sm-6 col-md-3">
-                <label for="tipe" class="form-label">Tipe</label>
-                <select class="form-select" id="tipe" name="tipe">
+            <div class="col-sm-6 col-md-3 mb-3">
+                <label for="tipe">Tipe</label>
+                <select class="custom-select" id="tipe" name="tipe">
                     <option value="">-- Semua Tipe --</option>
                     <option value="keluar"<?= $tipe === 'keluar' ? ' selected' : '' ?>>Keluar</option>
                     <option value="kembali"<?= $tipe === 'kembali' ? ' selected' : '' ?>>Kembali</option>
                 </select>
             </div>
 
-            <div class="col-12 d-flex gap-2">
-                <button type="submit" class="btn btn-primary">Terapkan Filter</button>
+            <div class="col-12 d-flex flex-wrap">
+                <button type="submit" class="btn btn-primary mr-2 mb-1">Terapkan Filter</button>
                 <?php if ($adaFilter): ?>
-                    <a href="<?= e(url('pages/transaksi_index.php')) ?>" class="btn btn-outline-secondary">Reset</a>
+                    <a href="<?= e(url('pages/transaksi_index.php')) ?>" class="btn btn-outline-secondary mb-1">Reset</a>
                 <?php endif; ?>
             </div>
         </form>
@@ -206,17 +206,17 @@ require __DIR__ . '/../includes/header.php';
 
 <div class="card">
     <div class="table-responsive">
-        <table class="table table-striped table-hover align-middle mb-0">
-            <thead class="table-light">
+        <table class="table table-striped table-hover mb-0">
+            <thead class="thead-light">
                 <tr>
                     <th>Tanggal</th>
                     <th>Customer</th>
                     <th>Tipe</th>
-                    <th class="text-end">Jumlah</th>
+                    <th class="text-right">Jumlah</th>
                     <th>Kondisi</th>
                     <th>No. Surat Jalan</th>
-                    <th>Catatan</th>
-                    <th>Pencatat</th>
+                    <th class="d-none d-md-table-cell">Catatan</th>
+                    <th class="d-none d-md-table-cell">Pencatat</th>
                 </tr>
             </thead>
             <tbody>
@@ -233,23 +233,23 @@ require __DIR__ . '/../includes/header.php';
                             <td><?= e($t['customer_nama']) ?></td>
                             <td>
                                 <?php if ($t['tipe'] === 'keluar'): ?>
-                                    <span class="badge bg-primary">Keluar</span>
+                                    <span class="badge badge-primary">Keluar</span>
                                 <?php else: ?>
-                                    <span class="badge bg-success">Kembali</span>
+                                    <span class="badge badge-success">Kembali</span>
                                 <?php endif; ?>
                             </td>
-                            <td class="text-end"><?= e((int) $t['jumlah']) ?></td>
+                            <td class="text-right"><?= e((int) $t['jumlah']) ?></td>
                             <td>
                                 <?php if ($t['kondisi'] !== null && $t['kondisi'] !== ''): ?>
-                                    <?php $kelasKondisi = $warnaKondisi[$t['kondisi']] ?? 'bg-secondary'; ?>
+                                    <?php $kelasKondisi = $warnaKondisi[$t['kondisi']] ?? 'badge-secondary'; ?>
                                     <span class="badge <?= e($kelasKondisi) ?>"><?= e(ucfirst($t['kondisi'])) ?></span>
                                 <?php else: ?>
                                     -
                                 <?php endif; ?>
                             </td>
                             <td class="text-nowrap"><?= e($t['no_surat_jalan']) ?></td>
-                            <td><?= $t['catatan'] !== null && $t['catatan'] !== '' ? e($t['catatan']) : '-' ?></td>
-                            <td><?= e($t['pencatat']) ?></td>
+                            <td class="d-none d-md-table-cell"><?= $t['catatan'] !== null && $t['catatan'] !== '' ? e($t['catatan']) : '-' ?></td>
+                            <td class="d-none d-md-table-cell"><?= e($t['pencatat']) ?></td>
                         </tr>
                     <?php endforeach; ?>
                 <?php endif; ?>

@@ -65,7 +65,7 @@ Tarif dan tagihan sewa, banyak jenis atau ukuran palet, banyak lokasi per custom
 | BR-03 | Jumlah kembali tidak boleh melebihi saldo customer saat ini | Palet yang belum pernah keluar tidak bisa kembali |
 | BR-04 | Transaksi kembali wajib punya kondisi: baik, rusak, atau hilang. Ketiganya mengurangi saldo | Palet rusak atau hilang tidak lagi berada di customer, tetapi harus bisa ditelusuri |
 | BR-05 | Transaksi keluar tidak punya kondisi (kolom kosong) | Kondisi hanya relevan saat palet kembali |
-| BR-06 | Nomor surat jalan wajib diisi dan unik per tipe transaksi | Mencegah input ganda dan memudahkan audit |
+| BR-06 | Nomor surat jalan dibuat otomatis oleh sistem dengan format KLR-YYYYMMDD-NNN (keluar) dan KBL-YYYYMMDD-NNN (kembali), unik per tipe
 | BR-07 | Tanggal transaksi tidak boleh lebih dari hari ini | Mencegah data masa depan |
 | BR-08 | Transaksi tidak bisa diedit atau dihapus (append-only) | Menjaga jejak audit dan mencegah saldo menjadi negatif |
 | BR-09 | Customer yang sudah punya transaksi tidak bisa dihapus | Menjaga integritas data |
@@ -79,7 +79,7 @@ Tarif dan tagihan sewa, banyak jenis atau ukuran palet, banyak lokasi per custom
 |---|---|---|---|
 | FR-01 | Admin login dan logout. Halaman selain login hanya bisa diakses setelah login | Must | |
 | FR-02 | Admin menambah, melihat, mengubah, dan menghapus customer | Must | BR-09 |
-| FR-03 | Admin mencatat palet keluar (customer, tanggal, jumlah, nomor surat jalan, catatan) | Must | BR-02, 06, 07 |
+| FR-03 | Admin mencatat palet keluar (customer, tanggal, jumlah, (nomor dibuat otomatis), catatan) | Must | BR-02, 06, 07 |
 | FR-04 | Admin mencatat palet kembali (ditambah kondisi) dan sistem menolak jika melebihi saldo | Must | BR-02 sampai 07 |
 | FR-05 | Admin melihat riwayat transaksi, bisa difilter tanggal, customer, dan tipe | Must | |
 | FR-06 | Admin melihat rekap per customer: total keluar, total kembali, saldo, umur palet di luar | Must | BR-01, 10, 11 |
@@ -87,6 +87,8 @@ Tarif dan tagihan sewa, banyak jenis atau ukuran palet, banyak lokasi per custom
 | FR-08 | Ekspor rekap dan riwayat (sesuai filter) ke CSV | Should | |
 | FR-09 | Semua form punya token CSRF | Should | |
 | FR-10 | Data contoh tersedia melalui `sql/seeder.sql` | Must | |
+| FR-11 | Konfirmasi lewat modal sebelum menyimpan, mengubah, atau menghapus data (customer dan transaksi) | Should | BR-08 |
+| FR-12 | Halaman detail customer: ringkasan (saldo, total keluar, total kembali, umur palet) dan dua tabel log terpisah, log palet keluar dan log palet kembali, masing-masing dengan total | Should | BR-01, BR-10 |
 
 ## 8. Kebutuhan Non-Fungsional
 
@@ -110,6 +112,7 @@ Tarif dan tagihan sewa, banyak jenis atau ukuran palet, banyak lokasi per custom
 | Satu jenis palet dan satu lokasi per customer | Cakupan realistis, struktur data siap dikembangkan |
 | Batas 30 hari | Angka awal, bisa diubah sesuai kebijakan perusahaan |
 | Ekspor CSV dengan pemisah titik koma | Agar terbuka rapi di Excel dengan pengaturan regional Indonesia |
+| Nomor surat jalan dibuat otomatis, alasan: mencegah salah ketik dan duplikat | 
 
 ## 10. Risiko
 

@@ -11,8 +11,17 @@ Kamu membantu mahasiswa mengerjakan tugas seleksi kerja. Hasil akhirnya harus bi
 Jika dokumen bertentangan, PRD menang atas SPEC. Jika masih bertentangan atau tidak jelas, BERTANYA dulu, jangan menebak.
 
 ## Stack (Tidak Boleh Diubah)
-PHP 8 native, MySQL lewat PDO, Bootstrap 5 via CDN, session PHP. Dijalankan di Laragon.
-DILARANG: framework (Laravel dan sejenisnya), Composer, package tambahan, library JavaScript tambahan.
+PHP 8 native, MySQL lewat PDO, session PHP. Dijalankan di Laragon.
+Tampilan: template SB Admin 2 (Bootstrap 4.6) dengan aset lokal di folder assets/.
+Pakai HANYA: assets/css/sb-admin-2.min.css, jQuery, Bootstrap bundle, jQuery Easing, Font Awesome yang sudah ada di assets/.
+DILARANG: framework PHP, Composer, DataTables, Chart.js, dan library atau plugin tambahan lain.
+
+## Aturan Bootstrap 4.6 (BUKAN Bootstrap 5)
+- Gunakan data-toggle dan data-dismiss, bukan data-bs-toggle.
+- Gunakan .form-group, .custom-select, .badge-danger, .ml-auto, .mr-2.
+- Jangan memakai .form-select, .bg-danger pada badge, .ms-auto, atau .me-2 (itu milik Bootstrap 5).
+- Tabel: .table .table-bordered .table-hover di dalam .table-responsive.
+- Ikon: Font Awesome 5 (contoh: fas fa-fw fa-tachometer-alt).
 
 ## Aturan Kerja
 1. Kerjakan HANYA satu task per permintaan, sesuai ID di docs/TASKS.md.
@@ -28,6 +37,9 @@ DILARANG: framework (Laravel dan sejenisnya), Composer, package tambahan, librar
 - Kode sederhana dan mudah dibaca. Hindari trik, abstraksi berlapis, dan class yang tidak perlu.
 - Nama fungsi dan variabel mengikuti SPEC (bahasa Indonesia). Komentar singkat dalam bahasa Indonesia.
 - Satu halaman satu file dengan tujuan yang jelas.
+- DILARANG memakai alert(), confirm(), atau prompt() bawaan browser, dan atribut onclick="return confirm(...)".
+- Konfirmasi memakai modal Bootstrap 4.6 di includes/footer.php, dipicu atribut data-confirm pada tag form.
+- CSS kustom HANYA boleh di assets/css/custom.css, khusus untuk responsif dan perapian tampilan, maksimal sekitar 60 baris. Dilarang menambah file CSS lain atau mengubah sb-admin-2.min.css.
 
 ## Format Laporan Setelah Setiap Task
 1. Daftar file yang dibuat atau diubah

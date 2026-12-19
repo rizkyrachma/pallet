@@ -1,0 +1,40 @@
+/* Perapian tampilan responsif untuk layar HP (< 768px). */
+@media (max-width: 767.98px) {
+    /* Sidebar menimpa konten saat dibuka di layar kecil tanpa menggeser isi halaman. */
+    .sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        z-index: 1040;
+        overflow-y: auto;
+    }
+
+    /* Rapatkan padding kontainer dan sel tabel agar nyaman di layar 360-480px. */
+    .container-fluid {
+        padding-left: 0.75rem;
+        padding-right: 0.75rem;
+    }
+
+    .table th,
+    .table td {
+        padding: 0.45rem 0.5rem;
+        font-size: 0.875rem;
+    }
+
+    /* Perkecil judul halaman di layar HP. */
+    h1,
+    .h4 {
+        font-size: 1.15rem;
+    }
+
+    /* Tombol simpan dan batal melebar penuh khusus di layar HP. */
+    .btn-hp-block {
+        display: block;
+        width: 100%;
+    }
+
+    .btn-hp-block + .btn-hp-block {
+        margin-top: 0.5rem;
+    }
+}

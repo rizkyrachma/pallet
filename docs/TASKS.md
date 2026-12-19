@@ -33,6 +33,11 @@ Aturan: jangan mengerjakan task yang tidak ada di daftar ini. Ide baru ditulis d
   - Selesai jika: halaman tes bisa menjalankan `SELECT 1` lewat `db()`.
   - Cek paham: kenapa memakai PDO dan prepared statement, apa arti `ATTR_ERRMODE`?
 
+  - [ ] **T-03B [M] Pasang aset SB Admin 2**
+  - Kerja: salin aset ke assets/ sesuai langkah di panduan, tambahkan kredit lisensi.
+  - Selesai jika: halaman tes memuat CSS dan JS tanpa error 404 di browser (cek tab Network).
+  - Cek paham: kenapa aset disimpan lokal dan bukan CDN?
+
 - [ ] **T-04 [M] Helpers dan layout**
   - Kerja: `includes/helpers.php` (`e`, `redirect`, `flash_set`, `flash_get`, `format_tanggal`, `url`), `header.php` (navbar Bootstrap), `footer.php`.
   - Selesai jika: dua halaman berbeda memakai header dan footer yang sama.
@@ -63,6 +68,16 @@ Aturan: jangan mengerjakan task yang tidak ada di daftar ini. Ide baru ditulis d
   - Selesai jika: TC-09 sampai TC-11 lolos.
   - Cek paham: kenapa palet rusak dan hilang tetap mengurangi saldo?
 
+  - [ ] **T-09B [S] Modal konfirmasi**
+  - Kerja: satu modal konfirmasi di footer.php, dipicu atribut data-confirm pada form. Ganti semua confirm() bawaan browser.
+  - Selesai jika: tidak ada lagi dialog "localhost says", dan Batal tidak mengirim form.
+  - Cek paham: apa fungsi preventDefault pada event submit, dan kenapa pesan dimasukkan dengan .text(), bukan .html()?
+
+- [ ] **T-09C [M] Nomor surat jalan otomatis**
+  - Kerja: tambah buat_nomor_surat_jalan() di includes/pallet.php, hapus input nomor dari form keluar dan kembali, tampilkan nomor di pesan sukses.
+  - Selesai jika: TC-08 baru lolos dan nomor tidak pernah ganda.
+  - Cek paham: kenapa COUNT + 1 aman di sini, dan apa gunanya UNIQUE KEY saat dua admin menyimpan bersamaan?
+
 **Gerbang Hari 1:** login, customer, keluar, kembali, validasi saldo berjalan. Jika belum, jangan mulai Hari 2.
 
 ---
@@ -83,6 +98,11 @@ Aturan: jangan mengerjakan task yang tidak ada di daftar ini. Ide baru ditulis d
   - Kerja: `ambil_rekap()` dan `pages/rekap.php` dengan status (Perlu tindak lanjut, Normal, Lunas).
   - Selesai jika: angka rekap sama dengan perhitungan manual dari seeder.
   - Cek paham: dari mana setiap kolom rekap berasal?
+
+- [ ] **T-12B [S] Detail customer**
+  - Kerja: tambah `ambil_log_customer()` di `includes/pallet.php` dan halaman detail customer (`pages/customer_detail.php`) sesuai FR-12.
+  - Selesai jika: TC-18 dan TC-19 lolos, dan total keluar dikurangi total kembali sama dengan hasil `hitung_saldo()`.
+  - Cek paham: bagaimana satu query dipisah menjadi dua daftar di PHP, dan kenapa saldo tetap diambil dari `hitung_saldo()`?
 
 - [ ] **T-13 [S] CSRF**
   - Kerja: `includes/csrf.php`, pasang di semua form `POST`.

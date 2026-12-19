@@ -68,7 +68,7 @@ $judulHalaman = 'Dashboard';
 require __DIR__ . '/includes/header.php';
 ?>
 
-<div class="d-flex justify-content-between align-items-center mb-3">
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
     <h1 class="h4 mb-0">Dashboard</h1>
 </div>
 
@@ -76,22 +76,22 @@ require __DIR__ . '/includes/header.php';
     <div class="alert alert-danger" role="alert"><?= e($error) ?></div>
 <?php endif; ?>
 
-<div class="row g-3 mb-4">
-    <div class="col-md-4">
+<div class="row mb-2">
+    <div class="col-6 col-md-4 mb-3">
         <div class="card h-100">
             <div class="card-body">
                 <div class="text-muted small mb-1">Total Palet di Luar</div>
-                <div class="fs-3 fw-bold"><?= e($totalPaletDiLuar) ?></div>
+                <div class="h3 font-weight-bold mb-1"><?= e($totalPaletDiLuar) ?></div>
                 <div class="text-muted small">Jumlah saldo seluruh customer</div>
             </div>
         </div>
     </div>
 
-    <div class="col-md-4">
+    <div class="col-6 col-md-4 mb-3">
         <div class="card h-100">
             <div class="card-body">
                 <div class="text-muted small mb-1">Perlu Tindak Lanjut</div>
-                <div class="fs-3 fw-bold<?= $jumlahPerluTindakLanjut > 0 ? ' text-danger' : '' ?>">
+                <div class="h3 font-weight-bold mb-1<?= $jumlahPerluTindakLanjut > 0 ? ' text-danger' : '' ?>">
                     <?= e($jumlahPerluTindakLanjut) ?>
                 </div>
                 <div class="text-muted small">Customer dengan umur &gt; <?= e(UMUR_BATAS_HARI) ?> hari</div>
@@ -99,31 +99,31 @@ require __DIR__ . '/includes/header.php';
         </div>
     </div>
 
-    <div class="col-md-4">
+    <div class="col-12 col-md-4 mb-3">
         <div class="card h-100">
             <div class="card-body">
                 <div class="text-muted small mb-1">Jumlah Customer</div>
-                <div class="fs-3 fw-bold"><?= e($jumlahCustomer) ?></div>
+                <div class="h3 font-weight-bold mb-1"><?= e($jumlahCustomer) ?></div>
                 <div class="text-muted small">Total customer terdaftar</div>
             </div>
         </div>
     </div>
 </div>
 
-<div class="row g-4">
-    <div class="col-lg-6">
+<div class="row">
+    <div class="col-lg-6 mb-4">
         <div class="card h-100">
-            <div class="card-header bg-white d-flex justify-content-between align-items-center">
-                <h2 class="h6 mb-0">5 Customer Saldo Terbesar</h2>
+            <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center">
+                <h2 class="h6 mb-1 mb-sm-0">5 Customer Saldo Terbesar</h2>
                 <a href="<?= e(url('pages/rekap.php')) ?>" class="btn btn-sm btn-outline-secondary">Lihat Rekap</a>
             </div>
             <div class="table-responsive">
-                <table class="table table-striped table-hover align-middle mb-0">
-                    <thead class="table-light">
+                <table class="table table-striped table-hover mb-0">
+                    <thead class="thead-light">
                         <tr>
                             <th>Customer</th>
-                            <th class="text-end">Saldo</th>
-                            <th class="text-end">Umur</th>
+                            <th class="text-right">Saldo</th>
+                            <th class="text-right">Umur</th>
                             <th>Status</th>
                         </tr>
                     </thead>
@@ -136,15 +136,15 @@ require __DIR__ . '/includes/header.php';
                             <?php foreach ($topCustomer as $c): ?>
                                 <tr>
                                     <td><?= e($c['nama']) ?></td>
-                                    <td class="text-end fw-semibold"><?= e($c['saldo']) ?></td>
-                                    <td class="text-end text-nowrap">
+                                    <td class="text-right font-weight-bold"><?= e($c['saldo']) ?></td>
+                                    <td class="text-right text-nowrap">
                                         <?= $c['umur_hari'] !== null ? e($c['umur_hari']) . ' hari' : '-' ?>
                                     </td>
                                     <td>
                                         <?php if ($c['perlu_tindak_lanjut']): ?>
-                                            <span class="badge bg-danger">Perlu tindak lanjut</span>
+                                            <span class="badge badge-danger">Perlu tindak lanjut</span>
                                         <?php else: ?>
-                                            <span class="badge bg-success">Normal</span>
+                                            <span class="badge badge-success">Normal</span>
                                         <?php endif; ?>
                                     </td>
                                 </tr>
@@ -156,21 +156,21 @@ require __DIR__ . '/includes/header.php';
         </div>
     </div>
 
-    <div class="col-lg-6">
+    <div class="col-lg-6 mb-4">
         <div class="card h-100">
-            <div class="card-header bg-white d-flex justify-content-between align-items-center">
-                <h2 class="h6 mb-0">5 Transaksi Terbaru</h2>
+            <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center">
+                <h2 class="h6 mb-1 mb-sm-0">5 Transaksi Terbaru</h2>
                 <a href="<?= e(url('pages/transaksi_index.php')) ?>" class="btn btn-sm btn-outline-secondary">Lihat Riwayat</a>
             </div>
             <div class="table-responsive">
-                <table class="table table-striped table-hover align-middle mb-0">
-                    <thead class="table-light">
+                <table class="table table-striped table-hover mb-0">
+                    <thead class="thead-light">
                         <tr>
                             <th>Tanggal</th>
                             <th>Customer</th>
                             <th>Tipe</th>
-                            <th class="text-end">Jumlah</th>
-                            <th>No. Surat Jalan</th>
+                            <th class="text-right">Jumlah</th>
+                            <th class="d-none d-md-table-cell">No. Surat Jalan</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -185,13 +185,13 @@ require __DIR__ . '/includes/header.php';
                                     <td><?= e($t['customer_nama']) ?></td>
                                     <td>
                                         <?php if ($t['tipe'] === 'keluar'): ?>
-                                            <span class="badge bg-primary">Keluar</span>
+                                            <span class="badge badge-primary">Keluar</span>
                                         <?php else: ?>
-                                            <span class="badge bg-success">Kembali</span>
+                                            <span class="badge badge-success">Kembali</span>
                                         <?php endif; ?>
                                     </td>
-                                    <td class="text-end"><?= e((int) $t['jumlah']) ?></td>
-                                    <td class="text-nowrap"><?= e($t['no_surat_jalan']) ?></td>
+                                    <td class="text-right"><?= e((int) $t['jumlah']) ?></td>
+                                    <td class="text-nowrap d-none d-md-table-cell"><?= e($t['no_surat_jalan']) ?></td>
                                 </tr>
                             <?php endforeach; ?>
                         <?php endif; ?>

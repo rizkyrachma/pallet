@@ -11,3 +11,5 @@ Thumbs.db
 .DS_Store
 .vscode/
 .idea/
+
+assets/vendor/fontawesome-free/webfonts/*.svg

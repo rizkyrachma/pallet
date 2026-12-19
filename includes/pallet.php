@@ -94,3 +94,70 @@ function ambil_rekap(PDO $pdo, ?string $cari = null): array {
 
     return $hasil;
 }
+
+// Membuat nomor surat jalan otomatis per tipe dan tanggal (BR-06): KLR-YYYYMMDD-NNN / KBL-YYYYMMDD-NNN.
+function buat_nomor_surat_jalan(PDO $pdo, string $tipe, string $tanggal): string {
+    if ($tipe !== 'keluar' && $tipe !== 'kembali') {
+        throw new InvalidArgumentException('Tipe transaksi tidak valid.');
+    }
+
+    $kode = $tipe === 'keluar' ? 'KLR' : 'KBL';
+    $tglFormat = (new DateTimeImmutable($tanggal))->format('Ymd');
+    $awalan = $kode . '-' . $tglFormat . '-';
+
+    $st = $pdo->prepare(
+        "SELECT COUNT(*) FROM pallet_transactions
+         WHERE tipe = :tipe AND no_surat_jalan LIKE :awalan"
+    );
+    $st->execute([
+        ':tipe'   => $tipe,
+        ':awalan' => $awalan . '%',
+    ]);
+
+    $urut = (int) $st->fetchColumn() + 1;
+    return $awalan . str_pad((string) $urut, 3, '0', STR_PAD_LEFT);
+}
+
+// Mengambil seluruh transaksi satu customer dalam 1 query lalu memilahnya menjadi log keluar dan kembali.
+function ambil_log_customer(PDO $pdo, int $customerId): array {
+    $st = $pdo->prepare(
+        "SELECT
+            t.id,
+            t.tipe,
+            t.tanggal,
+            t.no_surat_jalan,
+            t.jumlah,
+            t.kondisi,
+            t.catatan,
+            u.username AS pencatat
+         FROM pallet_transactions t
+         JOIN users u ON u.id = t.created_by
+         WHERE t.customer_id = :id
+         ORDER BY t.tanggal DESC, t.id DESC"
+    );
+    $st->execute([':id' => $customerId]);
+    $rows = $st->fetchAll();
+
+    $keluar = [];
+    $kembali = [];
+    $totalKeluar = 0;
+    $totalKembali = 0;
+
+    foreach ($rows as $r) {
+        $jumlah = (int) $r['jumlah'];
+        if ($r['tipe'] === 'keluar') {
+            $keluar[] = $r;
+            $totalKeluar += $jumlah;
+        } else {
+            $kembali[] = $r;
+            $totalKembali += $jumlah;
+        }
+    }
+
+    return [
+        'keluar'        => $keluar,
+        'kembali'       => $kembali,
+        'total_keluar'  => $totalKeluar,
+        'total_kembali' => $totalKembali,
+    ];
+}

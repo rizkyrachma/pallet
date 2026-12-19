@@ -147,8 +147,8 @@ $judulHalaman = $modeUbah ? 'Ubah Customer' : 'Tambah Customer';
 require __DIR__ . '/../includes/header.php';
 ?>
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h1 class="h4 mb-0"><?= e($judulHalaman) ?></h1>
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+    <h1 class="h4 mb-2 mb-sm-0"><?= e($judulHalaman) ?></h1>
     <a href="<?= e(url('pages/customer_index.php')) ?>" class="btn btn-outline-secondary">Kembali</a>
 </div>
 
@@ -164,14 +164,18 @@ require __DIR__ . '/../includes/header.php';
 
 <div class="card">
     <div class="card-body">
-        <form method="post" action="<?= e(url('pages/customer_form.php')) ?>">
+        <form
+            method="post"
+            action="<?= e(url('pages/customer_form.php')) ?>"
+            data-confirm="<?= e($modeUbah ? 'Simpan perubahan data customer?' : 'Simpan customer baru?') ?>"
+        >
             <?= csrf_field() ?>
             <?php if ($modeUbah): ?>
                 <input type="hidden" name="id" value="<?= e($id) ?>">
             <?php endif; ?>
 
             <div class="mb-3">
-                <label for="nama" class="form-label">Nama Customer <span class="text-danger">*</span></label>
+                <label for="nama">Nama Customer <span class="text-danger">*</span></label>
                 <input
                     type="text"
                     class="form-control"
@@ -185,7 +189,7 @@ require __DIR__ . '/../includes/header.php';
             </div>
 
             <div class="mb-3">
-                <label for="kontak" class="form-label">Kontak</label>
+                <label for="kontak">Kontak</label>
                 <input
                     type="text"
                     class="form-control"
@@ -198,7 +202,7 @@ require __DIR__ . '/../includes/header.php';
             </div>
 
             <div class="mb-3">
-                <label for="alamat" class="form-label">Alamat</label>
+                <label for="alamat">Alamat</label>
                 <input
                     type="text"
                     class="form-control"
@@ -210,12 +214,12 @@ require __DIR__ . '/../includes/header.php';
             </div>
 
             <div class="mb-3">
-                <label for="catatan" class="form-label">Catatan</label>
+                <label for="catatan">Catatan</label>
                 <textarea class="form-control" id="catatan" name="catatan" rows="3"><?= e($catatan) ?></textarea>
             </div>
 
-            <button type="submit" class="btn btn-primary"><?= $modeUbah ? 'Simpan Perubahan' : 'Simpan Customer' ?></button>
-            <a href="<?= e(url('pages/customer_index.php')) ?>" class="btn btn-link">Batal</a>
+            <button type="submit" class="btn btn-primary btn-hp-block"><?= $modeUbah ? 'Simpan Perubahan' : 'Simpan Customer' ?></button>
+            <a href="<?= e(url('pages/customer_index.php')) ?>" class="btn btn-secondary btn-hp-block">Batal</a>
         </form>
     </div>
 </div>

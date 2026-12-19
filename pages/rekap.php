@@ -23,8 +23,8 @@ $judulHalaman = 'Rekap Palet';
 require __DIR__ . '/../includes/header.php';
 ?>
 
-<div class="d-flex justify-content-between align-items-center mb-2">
-    <h1 class="h4 mb-0">Rekap Palet per Customer</h1>
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
+    <h1 class="h4 mb-2 mb-sm-0">Rekap Palet per Customer</h1>
     <a href="<?= e(url('pages/export_rekap.php')) ?>" class="btn btn-success">Ekspor CSV</a>
 </div>
 
@@ -38,14 +38,14 @@ require __DIR__ . '/../includes/header.php';
 
 <div class="card">
     <div class="table-responsive">
-        <table class="table table-striped table-hover align-middle mb-0">
-            <thead class="table-light">
+        <table class="table table-striped table-hover mb-0">
+            <thead class="thead-light">
                 <tr>
                     <th>Customer</th>
-                    <th class="text-end">Total Keluar</th>
-                    <th class="text-end">Total Kembali</th>
-                    <th class="text-end">Saldo</th>
-                    <th class="text-end">Umur Palet di Luar (Hari)</th>
+                    <th class="text-right d-none d-md-table-cell">Total Keluar</th>
+                    <th class="text-right d-none d-md-table-cell">Total Kembali</th>
+                    <th class="text-right">Saldo</th>
+                    <th class="text-right">Umur Palet di Luar (Hari)</th>
                     <th>Status</th>
                 </tr>
             </thead>
@@ -57,20 +57,24 @@ require __DIR__ . '/../includes/header.php';
                 <?php else: ?>
                     <?php foreach ($rekap as $r): ?>
                         <tr>
-                            <td><?= e($r['nama']) ?></td>
-                            <td class="text-end"><?= e($r['total_keluar']) ?></td>
-                            <td class="text-end"><?= e($r['total_kembali']) ?></td>
-                            <td class="text-end fw-semibold"><?= e($r['saldo']) ?></td>
-                            <td class="text-end">
+                            <td>
+                                <a href="<?= e(url('pages/customer_detail.php?id=' . (int) $r['id'])) ?>">
+                                    <?= e($r['nama']) ?>
+                                </a>
+                            </td>
+                            <td class="text-right d-none d-md-table-cell"><?= e($r['total_keluar']) ?></td>
+                            <td class="text-right d-none d-md-table-cell"><?= e($r['total_kembali']) ?></td>
+                            <td class="text-right font-weight-bold"><?= e($r['saldo']) ?></td>
+                            <td class="text-right">
                                 <?= $r['umur_hari'] !== null ? e($r['umur_hari']) . ' hari' : '-' ?>
                             </td>
                             <td>
                                 <?php if ($r['saldo'] === 0): ?>
-                                    <span class="badge bg-secondary">Lunas</span>
+                                    <span class="badge badge-secondary">Lunas</span>
                                 <?php elseif ($r['perlu_tindak_lanjut']): ?>
-                                    <span class="badge bg-danger">Perlu tindak lanjut</span>
+                                    <span class="badge badge-danger">Perlu tindak lanjut</span>
                                 <?php else: ?>
-                                    <span class="badge bg-success">Normal</span>
+                                    <span class="badge badge-success">Normal</span>
                                 <?php endif; ?>
                             </td>
                         </tr>
